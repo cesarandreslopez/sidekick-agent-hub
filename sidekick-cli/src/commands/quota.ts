@@ -12,7 +12,7 @@ import {
   formatUsageCreditBalance,
   describeQuotaFailure,
   hasGeminiOauthCredentials,
-  isAntigravityInstalled,
+  isAntigravityStatuslineConfigured,
   quotaWindowApplies,
   quotaWindowHasData,
   resolveActiveClaudeAccount,
@@ -747,11 +747,11 @@ function printGeminiQuota(quota: ResolvedQuota<'gemini'>, resolved: ResolvedActi
 
 async function fetchAntigravityQuotaPayload(): Promise<{
   quota: ResolvedQuota<'antigravity'>;
-  installed: boolean;
+  configured: boolean;
 }> {
-  const installed = isAntigravityInstalled();
+  const configured = isAntigravityStatuslineConfigured();
   const quota = await resolveQuota({ providerId: 'antigravity' });
-  return { quota, installed };
+  return { quota, configured };
 }
 
 async function antigravityQuotaAction(jsonOutput: boolean): Promise<void> {
@@ -900,8 +900,8 @@ async function allQuotaAction(
     }
   }
 
-  // Show Antigravity whenever a status-line sample exists or Antigravity is installed.
-  if (antigravity.quota.available || antigravity.installed) {
+  // Show Antigravity only when a status-line sample exists or statusLine is configured for Sidekick.
+  if (antigravity.quota.available || antigravity.configured) {
     process.stdout.write('\n' + chalk.bold('Antigravity\n'));
     if (antigravity.quota.available) {
       printAntigravityQuota(antigravity.quota);

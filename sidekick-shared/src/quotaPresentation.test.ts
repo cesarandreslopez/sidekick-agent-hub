@@ -155,4 +155,45 @@ describe('describeQuotaFailure', () => {
     expect(JSON.stringify(descriptor)).toContain('Codex');
     expect(JSON.stringify(descriptor)).not.toMatch(/Claude|Anthropic/);
   });
+
+  it('describes missing Antigravity samples as informational setup guidance', () => {
+    const descriptor = describeQuotaFailure({
+      fiveHour: { utilization: 0, resetsAt: '' },
+      sevenDay: { utilization: 0, resetsAt: '', absent: true },
+      available: false,
+      providerId: 'antigravity',
+      failureKind: 'unknown',
+      error: 'No Antigravity quota sample recorded yet.',
+    });
+
+    expect(descriptor).toEqual({
+      severity: 'info',
+      title: 'Antigravity quota not recorded yet',
+      message:
+        'Add `"statusLine": { "type": "command", "command": "sidekick statusline", "stack_with_default": true }` to ~/.gemini/antigravity-cli/settings.json.',
+      detail: 'Run an Antigravity prompt after configuring `statusLine` to record live quota.',
+      alertKey: 'antigravity:no-sample',
+      isRetryable: false,
+    });
+  });
+
+  it('describes expired Antigravity samples as informational refresh guidance', () => {
+    const descriptor = describeQuotaFailure({
+      fiveHour: { utilization: 0, resetsAt: '' },
+      sevenDay: { utilization: 0, resetsAt: '', absent: true },
+      available: false,
+      providerId: 'antigravity',
+      failureKind: 'unknown',
+      error: 'The last Antigravity quota sample has expired: every window has reset since.',
+    });
+
+    expect(descriptor).toEqual({
+      severity: 'info',
+      title: 'Antigravity quota sample expired',
+      message: 'Every recorded window has reset since the last status-line sample.',
+      detail: 'Run an Antigravity prompt so `sidekick statusline` records a fresh sample.',
+      alertKey: 'antigravity:expired',
+      isRetryable: false,
+    });
+  });
 });

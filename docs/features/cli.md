@@ -310,7 +310,7 @@ sidekick statusline  # fast one-line account/quota/burn-rate footer
 `today` and `statusline` bypass account bootstrap, pricing hydration, and quota network calls. To install the status line without VS Code:
 
 - **Claude Code**: add `"statusLine": { "type": "command", "command": "sidekick statusline" }` to `~/.claude/settings.json` (or run `Sidekick: Install Statusline` in VS Code).
-- **Antigravity (`agy`)**: add `"statusLine": { "command": "sidekick statusline" }` to `~/.gemini/antigravity-cli/settings.json`.
+- **Antigravity (`agy`)**: add `"statusLine": { "type": "command", "command": "sidekick statusline", "stack_with_default": true }` to `~/.gemini/antigravity-cli/settings.json`.
 
 `sidekick statusline --help` prints both snippets.
 

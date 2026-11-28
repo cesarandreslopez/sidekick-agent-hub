@@ -199,6 +199,7 @@ export function parseAntigravityStatuslinePayload(
   const model = isRecord(parsed.model) ? parsed.model : undefined;
   const contextWindow = isRecord(parsed.context_window) ? parsed.context_window : undefined;
   const cost = isRecord(parsed.cost) ? parsed.cost : undefined;
+  const account = isRecord(parsed.account) ? parsed.account : undefined;
   const { activeBucketId, buckets } = parseQuotaBuckets(parsed);
 
   return {
@@ -224,7 +225,17 @@ export function parseAntigravityStatuslinePayload(
     ...(activeBucketId ? { activeBucketId } : {}),
     quotaBuckets: buckets,
     agentState: str(parsed.agent_state) ?? str(parsed.state),
-    planLabel: str(parsed.plan) ?? str(parsed.plan_label) ?? str(parsed.tier),
+    planLabel:
+      str(parsed.plan) ??
+      str(parsed.plan_label) ??
+      str(parsed.plan_tier) ??
+      str(parsed.tier) ??
+      (account
+        ? (str(account.plan_tier) ??
+          str(account.plan_label) ??
+          str(account.plan) ??
+          str(account.tier))
+        : undefined),
     raw: parsed,
   };
 }

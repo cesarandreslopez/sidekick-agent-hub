@@ -10,6 +10,7 @@
  */
 
 import * as fs from 'fs';
+import * as path from 'path';
 import { getAntigravityDataDirs } from './antigravityPaths';
 import type { ProviderQuotaState } from './providerQuota';
 import {
@@ -23,7 +24,7 @@ import { readQuotaSnapshot } from './quotaSnapshots';
 export const ANTIGRAVITY_DEFAULT_ACCOUNT_ID = 'default';
 
 export const ANTIGRAVITY_STATUSLINE_SETUP_HINT =
-  'No Antigravity quota sample recorded yet. Configure `"statusLine": { "command": "sidekick statusline" }` in ~/.gemini/antigravity-cli/settings.json.';
+  'No Antigravity quota sample recorded yet. Add `"statusLine": { "type": "command", "command": "sidekick statusline", "stack_with_default": true }` to ~/.gemini/antigravity-cli/settings.json.';
 
 export interface AntigravityQuotaResolveOptions {
   accountId?: string;
@@ -36,6 +37,32 @@ export function isAntigravityInstalled(env: NodeJS.ProcessEnv = process.env): bo
   return getAntigravityDataDirs(env).some((dir) => {
     try {
       return fs.existsSync(dir);
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
+ * True when an Antigravity `settings.json` explicitly configures `statusLine`
+ * to invoke `sidekick` (and has not set `enabled: false`).
+ */
+export function isAntigravityStatuslineConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  return getAntigravityDataDirs(env).some((dir) => {
+    const settingsPath = path.join(dir, 'settings.json');
+    try {
+      if (!fs.existsSync(settingsPath)) return false;
+      const parsed = JSON.parse(fs.readFileSync(settingsPath, 'utf8')) as unknown;
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return false;
+      const statusLine = (parsed as Record<string, unknown>).statusLine;
+      if (typeof statusLine !== 'object' || statusLine === null || Array.isArray(statusLine)) {
+        return false;
+      }
+      const record = statusLine as Record<string, unknown>;
+      if (record.enabled === false) return false;
+      return (
+        typeof record.command === 'string' && record.command.toLowerCase().includes('sidekick')
+      );
     } catch {
       return false;
     }

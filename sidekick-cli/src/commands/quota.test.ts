@@ -114,7 +114,7 @@ const {
   mockResolveGeminiQuota,
   mockResolveAntigravityQuota,
   mockHasGeminiOauthCredentials,
-  mockIsAntigravityInstalled,
+  mockIsAntigravityStatuslineConfigured,
   mockResolveProvider,
   mockFetchPeakHoursStatus,
   mockZaiRows,
@@ -126,7 +126,7 @@ const {
   mockResolveGeminiQuota: vi.fn(),
   mockResolveAntigravityQuota: vi.fn(),
   mockHasGeminiOauthCredentials: vi.fn(() => false),
-  mockIsAntigravityInstalled: vi.fn(() => false),
+  mockIsAntigravityStatuslineConfigured: vi.fn(() => false),
   mockResolveProvider: vi.fn(),
   mockFetchPeakHoursStatus: vi.fn(),
   mockZaiRows: vi.fn(() => []),
@@ -182,9 +182,9 @@ vi.mock('sidekick-shared', async () => ({
   resolveActiveClaudeAccount: () => ({ source: 'none' }),
   resolveActiveGeminiAccount: () => ({ source: 'none' }),
   hasGeminiOauthCredentials: () => mockHasGeminiOauthCredentials(),
-  isAntigravityInstalled: () => mockIsAntigravityInstalled(),
+  isAntigravityStatuslineConfigured: () => mockIsAntigravityStatuslineConfigured(),
   ANTIGRAVITY_STATUSLINE_SETUP_HINT:
-    'No Antigravity quota sample recorded yet. Configure `"statusLine": { "command": "sidekick statusline" }` in ~/.gemini/antigravity-cli/settings.json.',
+    'No Antigravity quota sample recorded yet. Add `"statusLine": { "type": "command", "command": "sidekick statusline", "stack_with_default": true }` to ~/.gemini/antigravity-cli/settings.json.',
   getActiveCodexAccount: () => mockActiveCodexAccount(),
   resolveActiveCodexAccount: () => {
     const account = mockActiveCodexAccount();
@@ -260,6 +260,7 @@ vi.mock('sidekick-shared', async () => ({
     error?: string;
     failureKind?: string;
     httpStatus?: number;
+    providerId?: string;
     retryAfterMs?: number;
   }) => {
     if (!quota || quota.available || !quota.failureKind) return null;
@@ -295,6 +296,18 @@ vi.mock('sidekick-shared', async () => ({
           message: 'Could not reach Anthropic from the current environment.',
           detail: 'Check connectivity, proxy, or firewall settings, then retry.',
         };
+      case 'unknown':
+        if (quota.providerId === 'antigravity') {
+          return {
+            severity: 'info',
+            title: 'Antigravity quota not recorded yet',
+            message:
+              'Add `"statusLine": { "type": "command", "command": "sidekick statusline", "stack_with_default": true }` to ~/.gemini/antigravity-cli/settings.json.',
+            detail:
+              'Run an Antigravity prompt after configuring `statusLine` to record live quota.',
+          };
+        }
+        return null;
       default:
         return null;
     }
@@ -354,7 +367,7 @@ describe('quotaAction', () => {
       stale: false,
     });
     mockHasGeminiOauthCredentials.mockReset().mockReturnValue(false);
-    mockIsAntigravityInstalled.mockReset().mockReturnValue(false);
+    mockIsAntigravityStatuslineConfigured.mockReset().mockReturnValue(false);
     mockResolveProvider.mockReset();
     mockFetchPeakHoursStatus.mockReset();
     mockZaiRows.mockReset();
@@ -1286,5 +1299,75 @@ describe('quotaAction', () => {
     expect(stdoutData).toContain('Antigravity Quota');
     expect(stdoutData).toContain('30%');
     expect(stdoutData).toContain('status-line sample');
+  });
+
+  it('prints informational setup guidance for --provider agy when no sample exists', async () => {
+    mockResolveAntigravityQuota.mockResolvedValue({
+      runtimeProvider: 'antigravity',
+      providerId: 'antigravity',
+      fiveHour: { utilization: 0, resetsAt: '' },
+      sevenDay: { utilization: 0, resetsAt: '', absent: true },
+      available: false,
+      failureKind: 'unknown',
+      error: 'No Antigravity quota sample recorded yet.',
+      resolution: 'unavailable',
+      freshness: 'unavailable',
+      stale: false,
+    });
+
+    const { quotaAction } = await import('./quota');
+    await quotaAction({}, makeCmd(false, { provider: 'agy' }));
+
+    expect(process.exitCode).toBe(1);
+    expect(stderrData).toContain('Antigravity quota not recorded yet');
+    expect(stderrData).toContain('"stack_with_default": true');
+    expect(stderrData).not.toContain('Unexpected quota response');
+    expect(stderrData).not.toContain('not classified as retryable');
+  });
+
+  it('omits Antigravity from --all text output when statusLine is not configured and shows it when configured', async () => {
+    mockFetchOnce.mockResolvedValue({
+      fiveHour: { utilization: 40, resetsAt: new Date(Date.now() + 2 * 3600_000).toISOString() },
+      sevenDay: { utilization: 72, resetsAt: new Date(Date.now() + 4 * 86400_000).toISOString() },
+      available: true,
+    });
+    mockResolveCodexQuota.mockResolvedValue({
+      runtimeProvider: 'codex',
+      providerId: 'codex',
+      fiveHour: { utilization: 6, resetsAt: '2026-05-19T15:00:00Z' },
+      sevenDay: { utilization: 1, resetsAt: '2026-05-26T15:00:00Z' },
+      available: true,
+      source: 'session',
+    });
+    mockResolveAntigravityQuota.mockResolvedValue({
+      runtimeProvider: 'antigravity',
+      providerId: 'antigravity',
+      fiveHour: { utilization: 0, resetsAt: '' },
+      sevenDay: { utilization: 0, resetsAt: '', absent: true },
+      available: false,
+      failureKind: 'unknown',
+      error: 'No Antigravity quota sample recorded yet.',
+      resolution: 'unavailable',
+      freshness: 'unavailable',
+      stale: false,
+    });
+
+    const { quotaAction } = await import('./quota');
+    mockIsAntigravityStatuslineConfigured.mockReturnValue(false);
+    await quotaAction({}, makeCmd(false, { all: true }));
+
+    expect(process.exitCode).toBeUndefined();
+    expect(stdoutData).not.toContain('Antigravity');
+    expect(stderrData).not.toContain('Antigravity');
+
+    stdoutData = '';
+    stderrData = '';
+    mockIsAntigravityStatuslineConfigured.mockReturnValue(true);
+    await quotaAction({}, makeCmd(false, { all: true }));
+
+    expect(process.exitCode).toBeUndefined();
+    expect(stdoutData).toContain('Antigravity');
+    expect(stderrData).toContain('Antigravity quota not recorded yet');
+    expect(stderrData).not.toContain('Unexpected quota response');
   });
 });

@@ -51,10 +51,14 @@ Antigravity pipes live quota buckets, active model, context window fill, and con
 ```json
 {
   "statusLine": {
-    "command": "sidekick statusline"
+    "type": "command",
+    "command": "sidekick statusline",
+    "stack_with_default": true
   }
 }
 ```
+
+Setting `"stack_with_default": true` renders Sidekick's line cleanly underneath Antigravity's built-in status line instead of replacing it.
 
 On every prompt, `sidekick statusline`:
 
@@ -75,4 +79,4 @@ You do not need to switch your active session provider to keep an eye on Gemini 
 
 - **VS Code Dashboard**: Whenever two or more providers have quota data (for instance, monitoring a Claude Code or Codex session while signed into Gemini CLI or Antigravity), the Subscription Quota card shows compact provider pills (**Claude**, **Codex**, **Gemini**, **Antigravity**, **z.ai**) so you can toggle between them in place.
 - **CLI Dashboard**: `sidekick dashboard` polls Gemini CLI quota in the background when credentials exist, reads Antigravity snapshots locally, and displays an **Other Subscriptions** summary in the Sessions panel.
-- **One-shot CLI**: `sidekick quota --all` shows every detected provider side by side.
+- **One-shot CLI**: `sidekick quota --all` shows every detected provider side by side (Antigravity is included once a status-line sample exists or `statusLine` is configured for Sidekick; use `sidekick quota --provider agy` anytime to inspect or see setup instructions).

@@ -85,4 +85,24 @@ describe('antigravityStatuslinePayload', () => {
     expect(line).toContain('ctx 12%');
     expect(line).toContain('$0.04');
   });
+
+  it('extracts planLabel from plan_tier or nested account.plan_tier', () => {
+    const fromTopLevel = parseAntigravityStatuslinePayload(
+      JSON.stringify({
+        product: 'antigravity',
+        plan_tier: 'Google AI Ultra',
+        quota: { default: { remaining_fraction: 0.9 } },
+      }),
+    );
+    expect(fromTopLevel?.planLabel).toBe('Google AI Ultra');
+
+    const fromAccount = parseAntigravityStatuslinePayload(
+      JSON.stringify({
+        product: 'antigravity',
+        account: { plan_tier: 'Google AI Pro' },
+        quota: { default: { remaining_fraction: 0.9 } },
+      }),
+    );
+    expect(fromAccount?.planLabel).toBe('Google AI Pro');
+  });
 });

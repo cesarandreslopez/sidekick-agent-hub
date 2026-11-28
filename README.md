@@ -84,7 +84,7 @@ Sidekick registers the Claude Code, Codex, and Gemini CLI logins you already use
 ## For your agent
 
 - **`sidekick mcp`** is a read-only facts server: register it with `claude mcp add sidekick -- sidekick mcp` or `codex mcp add sidekick -- sidekick mcp`, and the running agent can check its own quota, burn rate, context pressure, activity map and project notes. See [MCP](https://cesarandreslopez.github.io/sidekick-agent-hub/features/mcp/).
-- **`sidekick statusline`** is a one-line footer for Claude Code (`"statusLine": { "type": "command", "command": "sidekick statusline" }` in `~/.claude/settings.json`) and Antigravity (`"statusLine": { "command": "sidekick statusline" }` in `~/.gemini/antigravity-cli/settings.json`). It records the official rate limits and quota buckets piped on stdin so every other view shows authoritative quota with zero network calls.
+- **`sidekick statusline`** is a one-line footer for Claude Code (`"statusLine": { "type": "command", "command": "sidekick statusline" }` in `~/.claude/settings.json`) and Antigravity (`"statusLine": { "type": "command", "command": "sidekick statusline", "stack_with_default": true }` in `~/.gemini/antigravity-cli/settings.json`). It records the official rate limits and quota buckets piped on stdin so every other view shows authoritative quota with zero network calls.
 - **`state.json`** in the Sidekick config folder is a public, versioned snapshot (account, quota across Claude/Codex/Gemini/Antigravity, context, cost, billing block) for tmux bars, menu-bar apps and scripts.
 
 ## Also included

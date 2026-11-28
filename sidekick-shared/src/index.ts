@@ -1413,6 +1413,7 @@ export {
   ANTIGRAVITY_STATUSLINE_SETUP_HINT,
   enrichAntigravityQuota,
   isAntigravityInstalled,
+  isAntigravityStatuslineConfigured,
   resolveAntigravityQuota,
 } from './antigravityQuota';
 export type { AntigravityQuotaResolveOptions } from './antigravityQuota';

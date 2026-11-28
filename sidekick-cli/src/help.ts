@@ -95,6 +95,6 @@ Claude Code and Antigravity (agy) run this on every prompt. To install it:
   Claude Code (~/.claude/settings.json):
     "statusLine": { "type": "command", "command": "sidekick statusline" }
   Antigravity (~/.gemini/antigravity-cli/settings.json):
-    "statusLine": { "command": "sidekick statusline" }
+    "statusLine": { "type": "command", "command": "sidekick statusline", "stack_with_default": true }
 (or run "Sidekick: Install Statusline" in VS Code). It reads the JSON piped on
 stdin, prints one line, and persists official quota limits to Sidekick's cache.`;

@@ -136,6 +136,23 @@ export function describeQuotaFailure(
       };
 
     case 'unknown':
+      if (isAntigravity) {
+        const isExpired = Boolean(quota.error && /expired/i.test(quota.error));
+        return {
+          severity: 'info',
+          title: isExpired
+            ? 'Antigravity quota sample expired'
+            : 'Antigravity quota not recorded yet',
+          message: isExpired
+            ? 'Every recorded window has reset since the last status-line sample.'
+            : 'Add `"statusLine": { "type": "command", "command": "sidekick statusline", "stack_with_default": true }` to ~/.gemini/antigravity-cli/settings.json.',
+          detail: isExpired
+            ? 'Run an Antigravity prompt so `sidekick statusline` records a fresh sample.'
+            : 'Run an Antigravity prompt after configuring `statusLine` to record live quota.',
+          alertKey: isExpired ? 'antigravity:expired' : 'antigravity:no-sample',
+          isRetryable: false,
+        };
+      }
       return {
         severity: 'error',
         title: 'Unexpected quota response',

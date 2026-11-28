@@ -219,6 +219,7 @@ describe('Gemini credentials, refresh & API fetcher', () => {
       }),
     );
 
+    const futureReset = new Date(Date.now() + 12 * 3_600_000).toISOString();
     const fetchMock = vi.fn(async (url: string | URL) => {
       const target = String(url);
       if (target.includes('loadCodeAssist')) {
@@ -236,12 +237,12 @@ describe('Gemini credentials, refresh & API fetcher', () => {
             {
               modelId: 'gemini-2.5-pro',
               remainingFraction: 0.72,
-              resetTime: '2026-11-28T10:00:00.000Z',
+              resetTime: futureReset,
             },
             {
               modelId: 'gemini-2.5-flash',
               remainingFraction: 0.9,
-              resetTime: '2026-11-28T10:00:00.000Z',
+              resetTime: futureReset,
             },
           ],
         }),
@@ -253,7 +254,7 @@ describe('Gemini credentials, refresh & API fetcher', () => {
       geminiHome,
       allowKeychain: false,
       fetchImpl: fetchMock as unknown as typeof fetch,
-      capturedAt: '2026-11-27T20:00:00.000Z',
+      capturedAt: new Date().toISOString(),
     });
 
     expect(resolved.available).toBe(true);

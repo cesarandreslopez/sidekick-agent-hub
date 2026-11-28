@@ -77,7 +77,7 @@ sidekick statusline
 `sidekick today` prints a cache-only daily brief: yesterday's sessions/tokens/cost, open tasks, the newest decision, the latest handoff, a quota summary, and the scheduled peak-hours window. `sidekick statusline` renders the same account/quota/burn summary as a single line with no account bootstrap, pricing hydration, or quota network access, so it is fast enough to run on every agent prompt:
 
 - **Claude Code**: add `"statusLine": { "type": "command", "command": "sidekick statusline" }` to `~/.claude/settings.json` (or run **Sidekick: Install Statusline** in VS Code).
-- **Antigravity (`agy`)**: add `"statusLine": { "command": "sidekick statusline" }` to `~/.gemini/antigravity-cli/settings.json`.
+- **Antigravity (`agy`)**: add `"statusLine": { "type": "command", "command": "sidekick statusline", "stack_with_default": true }` to `~/.gemini/antigravity-cli/settings.json`.
 
 `sidekick statusline --help` prints both snippets. When Claude Code or Antigravity runs it as the status line it pipes a JSON document on stdin: Sidekick auto-detects the product, appends context usage and session stats, and persists the official limits/quota buckets (and Antigravity conversation workspaces) so every other command sees authoritative quota without a network call. Cached quota older than five minutes shows its age. Global flags `--project`, `--provider`, and `--json` apply to `today`; `statusline` has no options of its own (`SIDEKICK_STATUSLINE_STDIN=0` ignores stdin).
 
