@@ -2,7 +2,7 @@
   "name": "sidekick-for-max",
   "displayName": "Sidekick Agent Hub",
   "description": "See what your AI coding agents are doing and what they cost: live activity map, tokens, cost, context and quota for Claude Code, Codex, Gemini CLI, Antigravity and OpenCode, plus AI completions, transforms and commit messages.",
-  "version": "0.34.0",
+  "version": "0.34.1",
   "publisher": "CesarAndresLopez",
   "author": {
     "name": "Cesar Andres Lopez",

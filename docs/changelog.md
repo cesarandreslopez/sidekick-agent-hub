@@ -5,6 +5,16 @@ All notable changes to Sidekick Agent Hub (VS Code extension and CLI) will be do
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.1] - 2026-11-28
+
+Cleans up Antigravity (`agy`) quota output when `statusLine` is not yet configured and updates the `statusLine` setup snippet.
+
+### Fixed
+
+- **Antigravity quota presentation.** Unconfigured or expired Antigravity quota states now classify as informational setup/refresh guidance (`severity: 'info'`) in `describeQuotaFailure()` instead of falling through to a generic `"Unexpected quota response ... This failure is not classified as retryable."` error across CLI and VS Code surfaces.
+- **`sidekick quota --all` noise.** `sidekick quota --all` now only renders the Antigravity section in text output when a status-line sample exists or `~/.gemini/antigravity-cli/settings.json` explicitly configures `statusLine` for `sidekick` (detected via `isAntigravityStatuslineConfigured()`). Running `sidekick quota --provider agy` (or `antigravity`) explicitly still displays the informational setup instructions.
+- **Antigravity `statusLine` snippet & plan tier.** Updated the setup hint, `sidekick statusline --help`, and documentation to include `"type": "command"` and `"stack_with_default": true` so Sidekick's status line stacks cleanly underneath Antigravity's built-in bar. `parseAntigravityStatuslinePayload()` now also reads `plan_tier` and `account.plan_tier`.
+
 ## [0.34.0] - 2026-11-27
 
 Subscription quota, session monitoring, and multi-account support for **Google Gemini CLI** (`gemini` / `gemini-cli`) and **Google Antigravity** (`antigravity` / `agy`).

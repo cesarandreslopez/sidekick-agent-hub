@@ -5,6 +5,19 @@ All notable changes to sidekick-shared will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.1] - 2026-11-28
+
+Improves Antigravity (`agy`) quota failure classification, adds `statusLine` configuration detection, and parses `plan_tier`.
+
+### Added
+
+- **`isAntigravityStatuslineConfigured()`.** Checks whether `~/.gemini/antigravity-cli/settings.json` (or configured Antigravity data dirs) has an enabled `statusLine.command` referencing `sidekick`.
+
+### Fixed
+
+- **`describeQuotaFailure()` for Antigravity.** Missing or expired Antigravity status-line snapshots now return `severity: 'info'` with clear setup or refresh guidance (`alertKey: 'antigravity:no-sample'` / `'antigravity:expired'`) instead of `"Unexpected quota response ... This failure is not classified as retryable."`.
+- **Antigravity `statusLine` setup hint & payload parsing.** Updated `ANTIGRAVITY_STATUSLINE_SETUP_HINT` to include `"type": "command"` and `"stack_with_default": true`, and extended `parseAntigravityStatuslinePayload()` to read `plan_tier` and `account.plan_tier`.
+
 ## [0.34.0] - 2026-11-27
 
 Adds canonical session providers, quota resolvers, status-line parsing, and multi-account profile management for Google Gemini CLI (`gemini`) and Google Antigravity (`antigravity`).

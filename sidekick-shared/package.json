@@ -1,6 +1,6 @@
 {
   "name": "sidekick-shared",
-  "version": "0.34.0",
+  "version": "0.34.1",
   "description": "Data layer for Sidekick Agent Hub: session providers and parsers, usage and pricing, quota, the activity map, transcripts and schemas for Claude Code, Codex, Gemini CLI, Antigravity and OpenCode.",
   "keywords": [
     "claude-code",

@@ -5,6 +5,14 @@ All notable changes to the Sidekick Agent Hub VS Code extension will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.1] - 2026-11-28
+
+Cleans up Antigravity (`agy`) quota setup messaging in the Session Analytics dashboard.
+
+### Fixed
+
+- **Informational Antigravity quota guidance.** When Antigravity is selected before a `statusLine` sample has been recorded (or after a sample expires), the Subscription Quota card now surfaces informational setup/refresh guidance with the `"type": "command"` and `"stack_with_default": true` `settings.json` snippet instead of an `"Unexpected quota response"` error.
+
 ## [0.34.0] - 2026-11-27
 
 Adds **Gemini CLI** and **Antigravity (`agy`)** subscription quota, session monitoring, and Gemini CLI multi-account support to the VS Code extension.

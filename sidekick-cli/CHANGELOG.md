@@ -5,6 +5,16 @@ All notable changes to the Sidekick Agent Hub CLI will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.1] - 2026-11-28
+
+Cleans up Antigravity (`agy`) quota output in `sidekick quota --all` and `sidekick quota --provider agy`.
+
+### Fixed
+
+- **`sidekick quota --all` Antigravity visibility.** Only prints the Antigravity section in text output when a status-line sample exists or `~/.gemini/antigravity-cli/settings.json` configures `statusLine` for `sidekick` (preventing noisy errors when Antigravity is installed without `statusLine` wired up).
+- **Informational Antigravity setup message.** `sidekick quota --provider agy` (and configured-but-empty `--all`) now prints calm cyan setup/refresh guidance instead of `"Unexpected quota response ... This failure is not classified as retryable."`.
+- **`sidekick statusline --help`.** Updated the Antigravity `settings.json` snippet to include `"type": "command"` and `"stack_with_default": true`.
+
 ## [0.34.0] - 2026-11-27
 
 Full CLI and TUI dashboard support for **Gemini CLI** (`gemini` / `gemini-cli`) and **Antigravity** (`antigravity` / `agy`).
