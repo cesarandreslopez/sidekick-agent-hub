@@ -5,6 +5,18 @@ All notable changes to the Sidekick Agent Hub CLI will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.2] - 2026-11-28
+
+Brings **Antigravity (`agy`)** quota to parity with Claude and Codex—working out of the box via `agy -p /usage`—and differentiates **Gemini** vs **Claude/GPT** buckets across every CLI view.
+
+### Added
+
+- **Out-of-the-box live Antigravity quota.** `sidekick quota --all`, `sidekick quota --provider agy` (with `--refresh`), and `sidekick dashboard` now fetch live quota directly via `agy -p /usage --output-format json` (`AGY_CLI_DISABLE_AUTO_UPDATE=true`) when no fresh (<5 min) snapshot exists—no `statusLine` setup required.
+
+### Fixed
+
+- **Clear bucket labels across CLI & TUI.** Fixed `SessionsPanel` primary extra rows (using `row.label` instead of raw bucket IDs), added extra buckets to the "Other Subscriptions" summary, fixed threshold notice provider/window labels in `dashboard.ts`, preserved Antigravity family labels in `sidekick statusline` / `sidekick today`, and fixed `statusline.ts` `sameWindows()` dedup checks.
+
 ## [0.34.1] - 2026-11-28
 
 Cleans up Antigravity (`agy`) quota output in `sidekick quota --all` and `sidekick quota --provider agy`.

@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.2] - 2026-11-28
+
+Brings **Antigravity (`agy`)** quota to full parity with Claude and Codex—fetching live quota out of the box without requiring `statusLine` setup—and clearly differentiates **Gemini** vs **Claude/GPT** quota buckets across every surface.
+
+### Added
+
+- **Out-of-the-box live Antigravity quota via `agy -p /usage`.** `fetchAntigravityQuotaFromCli()` invokes the official `agy -p /usage --output-format json` print command with `AGY_CLI_DISABLE_AUTO_UPDATE=true` (0 tokens consumed, no conversation created, no background auto-update downloads) whenever no fresh (<5 min) snapshot exists or `--refresh` is passed. Works across `sidekick quota --all`, `sidekick quota --provider agy`, `sidekick dashboard`, `sidekick mcp`, and the VS Code Session Analytics dashboard without requiring `statusLine` setup (`sidekick statusline` remains an optional zero-latency cache).
+- **Headline bucket labels in `state.json`.** Added optional `fiveHourLabel` and `sevenDayLabel` fields to `StateFileQuota` (`state.json` schema v1, strictly additive).
+
+### Fixed
+
+- **Clear per-family Antigravity bucket labels everywhere.** Renamed `3p` buckets to `Claude/GPT` (`5-Hour (Gemini)`, `Weekly (Gemini)`, `5-Hour (Claude/GPT)`, `Weekly (Claude/GPT)`) and fixed label preservation across every consumer: `sidekick statusline` (`formatter.ts`), `sidekick today`, `sidekick dashboard` (primary extra rows, "Other Subscriptions" secondary summary, and threshold notices), `state.json`, and VS Code (card hover tooltips and threshold notifications).
+- **Antigravity epoch-0 sentinels & snapshot overwrite.** Rejected `1970-01-01T00:00:00Z` / `reset: 0` sentinel timestamps, ranked active buckets ahead of unused pools, prevented same-timestamp stripped history writes from clobbering snapshot labels/`windowMs`, updated `statusline`'s `sameWindows()` dedup check, and taught `quotaSampleExpired()` to ignore epoch-0 sentinels and check `limits[]`.
+
 ## [0.34.1] - 2026-11-28
 
 Cleans up Antigravity (`agy`) quota output when `statusLine` is not yet configured and updates the `statusLine` setup snippet.

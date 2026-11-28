@@ -5,6 +5,18 @@ All notable changes to the Sidekick Agent Hub VS Code extension will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.2] - 2026-11-28
+
+Brings **Antigravity (`agy`)** quota to parity with Claude and Codex in the VS Code Session Analytics dashboard and notifications.
+
+### Added
+
+- **Out-of-the-box live Antigravity quota.** The Session Analytics dashboard now resolves live Antigravity quota via `agy -p /usage --output-format json` (`AGY_CLI_DISABLE_AUTO_UPDATE=true`) whenever `agy` is installed and no fresh (<5 min) snapshot exists—no `statusLine` configuration required.
+
+### Fixed
+
+- **Per-family bucket differentiation.** Renders distinct **Gemini** and **Claude/GPT** bucket labels (`5-Hour (Gemini)`, `Weekly (Gemini)`, `5-Hour (Claude/GPT)`, `Weekly (Claude/GPT)`), updates quota card hover tooltips dynamically, and includes the specific bucket label in quota threshold notifications.
+
 ## [0.34.1] - 2026-11-28
 
 Cleans up Antigravity (`agy`) quota setup messaging in the Session Analytics dashboard.

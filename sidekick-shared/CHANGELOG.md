@@ -5,6 +5,20 @@ All notable changes to sidekick-shared will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.2] - 2026-11-28
+
+Adds live Antigravity CLI (`/usage`) quota resolution, preserves per-family bucket labels across all serializers and formatters, and fixes epoch-0 sentinel handling.
+
+### Added
+
+- **Live Antigravity CLI quota fetcher.** Added `fetchAntigravityQuotaFromCli()`, `parseAntigravityCliUsageJson()`, `findAntigravityCliBinary()`, and `isAntigravityCliAvailable()`, wired into `resolveQuota({ providerId: 'antigravity' })` (with `AGY_CLI_DISABLE_AUTO_UPDATE=true`).
+- **`StateFileQuota` window labels.** Added optional `fiveHourLabel` and `sevenDayLabel` fields to `StateFileQuota` and `stateFileQuotaSchema`.
+
+### Fixed
+
+- **Antigravity bucket labels & epoch-0 sentinels.** Both `parseAntigravityCliUsageJson()` and `quotaFromAntigravityStatuslinePayload()` ignore epoch-0 reset sentinels (`1970-01-01T00:00:00Z` / `reset: 0`), rank active buckets first, and produce clear family labels (`5-Hour (Gemini)`, `Weekly (Gemini)`, `5-Hour (Claude/GPT)`, `Weekly (Claude/GPT)`).
+- **`formatStatusline()` & `writeQuotaSnapshot()` / `quotaSampleExpired()`.** Preserved Antigravity family labels (`5h (Gemini)`, `7d (Gemini)`) and active extra buckets in `formatStatusline()`, kept richer snapshots on same-timestamp ties in `writeQuotaSnapshot()`, and made `quotaSampleExpired()` ignore epoch-0 sentinels and inspect `limits[]`.
+
 ## [0.34.1] - 2026-11-28
 
 Improves Antigravity (`agy`) quota failure classification, adds `statusLine` configuration detection, and parses `plan_tier`.
