@@ -5,6 +5,22 @@ All notable changes to the Sidekick Agent Hub VS Code extension will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.0] - 2026-11-27
+
+Adds **Gemini CLI** and **Antigravity (`agy`)** subscription quota, session monitoring, and Gemini CLI multi-account support to the VS Code extension.
+
+### Added
+
+- **Gemini CLI & Antigravity session providers.** Added `"gemini"` (`Gemini CLI`) and `"antigravity"` (`Antigravity (agy)`) to `sidekick.sessionProvider` and the Session Analytics dashboard provider dropdown, with full session discovery, token/cost tracking, instruction-file targeting (`GEMINI.md` / `AGENTS.md`), and quota integration (`GeminiSessionProvider` and `AntigravitySessionProvider`).
+- **Cross-provider quota switcher in Session Analytics.** When two or more providers have quota data (for example, monitoring Claude Code or Codex while also signed into Gemini CLI or Antigravity), the Subscription Quota tile displays compact provider pills (`Claude`, `Codex`, `Gemini`, `Antigravity`, `z.ai`) to inspect any subscription without switching the active session provider. Single-provider setups keep the clean, unchanged layout.
+- **13-week Quota History heatmap.** Added `Gemini CLI` and `Antigravity` rows to the History tab quota heatmap and persisted `quota.gemini` / `quota.antigravity` in `state.json`.
+- **Gemini CLI multi-account management.** The Accounts sidebar view, status bar badge, quick pick, Add Account flow, Undo, and Open Terminal as Account (`GEMINI_CLI_HOME`) now support Gemini CLI accounts alongside Claude Code and Codex.
+- **Quota notifications.** Threshold alerts label `Gemini CLI` and `Antigravity` quota crossings cleanly.
+
+### Changed
+
+- **Inference auto-detection.** `detectInferenceProvider()` skips `gemini` and `antigravity` when choosing an inference provider (`claude-max`, `opencode`, `codex`), keeping inference configuration unchanged.
+
 ## [0.33.5] - 2026-11-19
 
 ### Added

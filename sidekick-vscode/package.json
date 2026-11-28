@@ -1,8 +1,8 @@
 {
   "name": "sidekick-for-max",
   "displayName": "Sidekick Agent Hub",
-  "description": "See what your AI coding agents are doing and what they cost: live activity map, tokens, cost, context and quota for Claude Code, Codex and OpenCode, plus AI completions, transforms and commit messages.",
-  "version": "0.33.5",
+  "description": "See what your AI coding agents are doing and what they cost: live activity map, tokens, cost, context and quota for Claude Code, Codex, Gemini CLI, Antigravity and OpenCode, plus AI completions, transforms and commit messages.",
+  "version": "0.34.0",
   "publisher": "CesarAndresLopez",
   "author": {
     "name": "Cesar Andres Lopez",
@@ -25,6 +25,8 @@
   "keywords": [
     "claude-code",
     "codex-cli",
+    "gemini-cli",
+    "antigravity",
     "opencode",
     "session-monitor",
     "activity-map",
@@ -97,7 +99,7 @@
           {
             "id": "sidekick.addAccounts",
             "title": "Add your accounts",
-            "description": "Sidekick registered your current Claude Code and Codex logins. Run [Add Account](command:sidekick.accounts.add) to sign in another, then switch from the status bar.",
+            "description": "Sidekick registered your current Claude Code, Codex, and Gemini CLI logins. Run [Add Account](command:sidekick.accounts.add) to sign in another, then switch from the status bar.",
             "media": {
               "markdown": "media/walkthrough/accounts.md"
             },
@@ -467,13 +469,17 @@
               "auto",
               "claude-code",
               "opencode",
-              "codex"
+              "codex",
+              "gemini",
+              "antigravity"
             ],
             "enumDescriptions": [
               "Auto-detect based on installed CLI agents",
               "Monitor Claude Code sessions (~/.claude/projects/, or $CLAUDE_CONFIG_DIR/projects/ when set)",
               "Monitor OpenCode sessions (~/.local/share/opencode/)",
-              "Monitor Codex CLI sessions (~/.codex/sessions/ and archived_sessions/)"
+              "Monitor Codex CLI sessions (~/.codex/sessions/ and archived_sessions/)",
+              "Monitor Gemini CLI sessions (~/.gemini/tmp/ and $GEMINI_CLI_HOME)",
+              "Monitor Antigravity (agy) sessions (~/.gemini/antigravity[-cli]/brain/)"
             ],
             "description": "Which CLI coding agent to monitor. 'auto' detects based on installed tools and recent activity."
           },
@@ -1797,7 +1803,7 @@
       },
       {
         "view": "sidekick.accounts",
-        "contents": "Sidekick registers the Claude Code and Codex accounts you are already signed in to.\nAdd a second account to switch between them from the status bar, or open a terminal that uses a specific account.\n[Add Account](command:sidekick.accounts.add)"
+        "contents": "Sidekick registers the Claude Code, Codex, and Gemini CLI accounts you are already signed in to.\nAdd a second account to switch between them from the status bar, or open a terminal that uses a specific account.\n[Add Account](command:sidekick.accounts.add)"
       }
     ]
   },

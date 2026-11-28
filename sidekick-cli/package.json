@@ -1,7 +1,7 @@
 {
   "name": "sidekick-agent-hub",
-  "version": "0.33.5",
-  "description": "See what your AI coding agents are doing and what they cost: a live terminal dashboard and activity map for Claude Code, Codex and OpenCode sessions, with tokens, cost, quota and account switching.",
+  "version": "0.34.0",
+  "description": "See what your AI coding agents are doing and what they cost: a live terminal dashboard and activity map for Claude Code, Codex, Gemini CLI, Antigravity and OpenCode sessions, with tokens, cost, quota and account switching.",
   "type": "module",
   "bin": {
     "sidekick": "./dist/sidekick-cli.mjs"
@@ -27,6 +27,8 @@
     "tui",
     "claude-code",
     "codex-cli",
+    "gemini-cli",
+    "antigravity",
     "opencode",
     "session-monitor",
     "activity-map",

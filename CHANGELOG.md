@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.0] - 2026-11-27
+
+Subscription quota, session monitoring, and multi-account support for **Google Gemini CLI** (`gemini` / `gemini-cli`) and **Google Antigravity** (`antigravity` / `agy`).
+
+### Added
+
+- **Gemini CLI subscription quota (`--provider gemini` / `gemini-cli`).** Reads OAuth credentials from `~/.gemini/oauth_creds.json` (honouring `GEMINI_CLI_HOME`), calls Google Cloud Code Assist (`loadCodeAssist` + `retrieveUserQuota`), maps 24-hour Pro and Flash buckets onto the headline quota gauges (`Pro (24h)` / `Flash (24h)`), preserves per-model buckets in `limits[]`, and surfaces subscription tier labels (`Free`, `Gemini Code Assist Standard`, `Gemini Code Assist Enterprise`). Expired access tokens refresh automatically under a file lock when client credentials are provided (`GEMINI_OAUTH_CLIENT_ID` / `GEMINI_OAUTH_CLIENT_SECRET`) or discovered from a locally installed `gemini` CLI, falling back cleanly to cached snapshots when unavailable.
+- **Antigravity (`antigravity` / `agy`) zero-network quota probe.** `sidekick statusline` now detects Antigravity's documented `statusLine` stdin JSON payload (`product: "antigravity"`, `quota` buckets, `rate_limits`, `context_window`, `model`, `conversation_id`, `cwd`), persists snapshots to `quota-snapshots.json` and `quota-history/`, updates `state.json` (`quota.antigravity`), and records conversation-to-workspace mappings. Configure `"statusLine": { "command": "sidekick statusline" }` in `~/.gemini/antigravity-cli/settings.json` to feed live Antigravity quota into `sidekick quota --provider antigravity` (or `agy`), `sidekick quota --all`, `sidekick quota history`, and both dashboards with zero network calls.
+- **Gemini CLI & Antigravity session monitoring.**
+  - `GeminiProvider` monitors `~/.gemini/tmp/<project>/chats/session-*.jsonl` and legacy `session-*.json` files (handling inclusive `tokens.input` with `cached` subtracted and `thoughts` tracked separately).
+  - `AntigravityProvider` monitors `~/.gemini/antigravity[-cli]/brain/<id>/.system_generated/logs/transcript.jsonl` (`USER_INPUT`, `PLANNER_RESPONSE`, `GENERIC` tool outputs, thinking blocks, and additive token usage).
+  - Both providers are selectable in VS Code (`sidekick.sessionProvider`: `gemini`, `antigravity`), the dashboard provider dropdown, and all CLI commands (`--provider gemini`, `--provider gemini-cli`, `--provider antigravity`, `--provider agy`).
+- **Gemini CLI multi-account management.** `sidekick accounts` (`list`, `add`, `switch`, `login`, `remove`, `undo`, `env`, `shell`, `doctor`) and the VS Code Accounts view / status bar / quick pick now manage multiple Gemini CLI accounts using isolated `GEMINI_CLI_HOME` profiles and backed-up OAuth credentials. Antigravity remains monitored-only for accounts because its credentials are OS-keychain-managed.
+- **Cross-provider quota visibility.**
+  - **VS Code Dashboard**: Displays a compact provider pill switcher (`Claude`, `Codex`, `Gemini`, `Antigravity`, `z.ai`) inside the Subscription Quota tile whenever two or more providers have quota data, and adds `Gemini CLI` and `Antigravity` rows to the 13-week quota-history heatmap.
+  - **CLI & TUI Dashboard**: `sidekick quota --all` auto-includes Gemini CLI (when credentials or a snapshot exist) and Antigravity (when a snapshot exists or Antigravity is installed); `sidekick dashboard` shows secondary subscriptions alongside the active session and writes `quota.gemini` / `quota.antigravity` to `state.json`.
+- **Gemini 4 model context baselines.** Added `gemini-4-neon` and `gemini-4-hydrogen` (`1M` context window) to the offline model context table.
+
+### Changed
+
+- **Inference provider auto-detection.** `sidekick.inferenceProvider` remains `claude-max | claude-api | opencode | codex` in 0.34.0; automatic inference detection skips `gemini` and `antigravity` cleanly when those are the most recently active session providers.
+- **Public service status checks.** Narrowed Statuspage polling (`fetchProviderServiceStatus`) to `claude-code` and `codex` (`ServiceStatusProviderId`) so Gemini CLI and Antigravity sessions do not issue invalid Statuspage requests.
+
 ## [0.33.5] - 2026-11-19
 
 Support for OpenAI's GPT-6.2 models, which Codex now lists first.

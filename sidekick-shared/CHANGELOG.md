@@ -5,6 +5,24 @@ All notable changes to sidekick-shared will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.0] - 2026-11-27
+
+Adds canonical session providers, quota resolvers, status-line parsing, and multi-account profile management for Google Gemini CLI (`gemini`) and Google Antigravity (`antigravity`).
+
+### Added
+
+- **Provider catalogs & schemas.** Added `'gemini'` and `'antigravity'` to `SESSION_PROVIDER_IDS`, `QUOTA_PROVIDER_IDS`, and `RUNTIME_QUOTA_PROVIDER_IDS`, and `'gemini'` to `ACCOUNT_PROVIDER_IDS`. Extended `stateFile`, `quota`, `quotaHistory`, and `accountManager` Zod schemas accordingly (`sidekickStateFileSchema` now accepts optional `quota.gemini` and `quota.antigravity`; `activeAccountStatusSchema` includes `gemini`).
+- **Gemini CLI auth, quota & watcher.** Added `geminiPaths`, `geminiAuth`, `geminiCredentials` (with locked OAuth refresh via env vars or locally discovered CLI client config), `geminiQuota` (`fetchGeminiQuotaFromApi`, `resolveGeminiQuota`, `quotaStateFromGeminiBuckets`, `geminiPlanLabel`), and `GeminiQuotaWatcher`.
+- **Antigravity paths, statusline payload & quota.** Added `antigravityPaths`, `statusline/antigravityStatuslinePayload` (`parseAntigravityStatuslinePayload`, `quotaFromAntigravityStatuslinePayload`, `isAntigravityStatuslineObject` — zero runtime dependencies so `sidekick-shared/statusline/payload` stays lean), and `antigravityQuota` (`resolveAntigravityQuota`, `isAntigravityInstalled`).
+- **Session parsers & providers.** Added `GeminiParser` / `GeminiProvider` (`geminiProviderFactory`) and `AntigravityParser` / `AntigravityProvider` (`antigravityProviderFactory`), wired into `createSessionProviders()`, `detectProvider()`, `getAllDetectedProviders()`, and `createWatcher()`.
+- **Gemini CLI account profiles.** Added `geminiProfiles` (`addCurrentGeminiAccount`, `listGeminiAccounts`, `getActiveGeminiAccount`, `resolveActiveGeminiAccount`, `switchToGeminiAccount`, `removeGeminiAccount`) and wired `'gemini'` into `accountRegistry`, `accountStatus`, `accountManager`, `accountHealth`, `accountLaunch` (`GEMINI_CLI_HOME`), `accountSync`, `accountSwitch`, `autoSwitch`, and `processDetection`.
+- **Model context baselines.** Added `gemini-4-neon` and `gemini-4-hydrogen` (`1_048_576` tokens).
+
+### Changed
+
+- **`fetchProviderServiceStatus` provider type.** Narrowed the accepted provider union to `ServiceStatusProviderId` (`'claude-code' | 'codex'`, exported with `SERVICE_STATUS_PROVIDER_IDS`) so providers without Atlassian Statuspage feeds are excluded at compile time.
+- **`statusline/formatter`.** `formatStatusline()` now accepts `geminiQuota`, `antigravityQuota`, and `antigravityLive` inputs.
+
 ## [0.33.5] - 2026-11-19
 
 No exported signature or type changed.

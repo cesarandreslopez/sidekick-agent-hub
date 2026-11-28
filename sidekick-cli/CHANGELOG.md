@@ -5,6 +5,21 @@ All notable changes to the Sidekick Agent Hub CLI will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.34.0] - 2026-11-27
+
+Full CLI and TUI dashboard support for **Gemini CLI** (`gemini` / `gemini-cli`) and **Antigravity** (`antigravity` / `agy`).
+
+### Added
+
+- **`sidekick quota` for Gemini CLI and Antigravity.**
+  - `sidekick quota --provider gemini` (or `gemini-cli`) queries Google Cloud Code Assist (`Pro (24h)`, `Flash (24h)`, per-model buckets, and subscription tier) with automatic OAuth token refresh and cached-snapshot fallback.
+  - `sidekick quota --provider antigravity` (or `agy`) reads official Antigravity quota snapshots persisted by `sidekick statusline` with zero network calls.
+  - `sidekick quota --all` (and `--all --json`) includes Gemini CLI when credentials or a snapshot exist and Antigravity when a snapshot exists or Antigravity is installed.
+- **`sidekick statusline` Antigravity probe.** Auto-detects Antigravity's `statusLine` stdin JSON (`product: "antigravity"`), persists official quota buckets to `quota-snapshots.json` and `quota-history/`, records conversation workspace mappings, updates `state.json` (`quota.antigravity`), and prints a compact status line.
+- **`sidekick quota history` & `sidekick today`.** Added `gemini` (`gemini-cli`) and `antigravity` (`agy`) to `--provider`, default stacked heatmaps, CSV/JSON payloads, and `today`'s quota summary.
+- **Session commands & TUI dashboard.** `--provider gemini` / `gemini-cli` and `--provider antigravity` / `agy` work across `dashboard`, `dump`, `map`, `search`, `extract`, `report`, `blocks`, `daily`, `weekly`, `monthly`, `sessions`, `mcp`, and `doctor`. `sidekick dashboard` polls Gemini quota in the background when credentials exist, reads Antigravity snapshots, renders secondary subscriptions in the Sessions panel, and writes `quota.gemini` / `quota.antigravity` to `state.json`.
+- **Gemini CLI account management.** `sidekick accounts` (`list`, `add`, `switch`, `login`, `remove`, `undo`, `env`, `shell`, `doctor`) now supports `--provider gemini` (`gemini-cli`) via `GEMINI_CLI_HOME`. Passing `--provider antigravity` / `agy` explains that Antigravity manages credentials via the OS keychain.
+
 ## [0.33.5] - 2026-11-19
 
 ### Added
