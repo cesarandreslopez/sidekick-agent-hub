@@ -1412,11 +1412,20 @@ export {
   ANTIGRAVITY_DEFAULT_ACCOUNT_ID,
   ANTIGRAVITY_STATUSLINE_SETUP_HINT,
   enrichAntigravityQuota,
+  fetchAntigravityQuotaFromCli,
+  findAntigravityCliBinary,
+  isAntigravityCliAvailable,
   isAntigravityInstalled,
   isAntigravityStatuslineConfigured,
+  parseAntigravityCliUsageJson,
   resolveAntigravityQuota,
 } from './antigravityQuota';
-export type { AntigravityQuotaResolveOptions } from './antigravityQuota';
+export type {
+  AntigravityCliExecImpl,
+  AntigravityCliExecResult,
+  AntigravityCliFetchOptions,
+  AntigravityQuotaResolveOptions,
+} from './antigravityQuota';
 export {
   decodeGeminiJwtPayload,
   geminiIdentitiesMatch,

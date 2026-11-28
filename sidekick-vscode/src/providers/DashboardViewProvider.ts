@@ -102,6 +102,7 @@ import {
   findActiveBillingBlock,
   getActiveAccountStatus,
   hasGeminiOauthCredentials,
+  isAntigravityCliAvailable,
   isAntigravityInstalled,
   quotaToStateFile,
   resolveAntigravityQuota,
@@ -249,6 +250,7 @@ export class DashboardViewProvider implements vscode.WebviewViewProvider, vscode
   private _currentHistoricalSeries: HistoricalSeries = 'total';
   private _currentHistoricalProject: string | null = null;
   private _healthInFlight = false;
+  private _antigravityRefreshInFlight = false;
 
   /** Current drill-down level for historical data */
   private _drillDownStack: Array<{ range: string; timestamp: string }> = [];
@@ -2013,16 +2015,31 @@ export class DashboardViewProvider implements vscode.WebviewViewProvider, vscode
         this._geminiQuotaWatcher.stop();
       }
     }
-    if (visible && (activeId === 'antigravity' || isAntigravityInstalled())) {
-      try {
-        const agQuota = resolveAntigravityQuota();
-        if (agQuota.available || activeId === 'antigravity') {
-          this._lastQuotaByProvider.set('antigravity', agQuota);
-          this._postQuotaMap();
-        }
-      } catch {
-        // Best-effort local snapshot read
-      }
+    const agyCliAvailable = isAntigravityCliAvailable();
+    if (
+      visible &&
+      !this._antigravityRefreshInFlight &&
+      (activeId === 'antigravity' || agyCliAvailable || isAntigravityInstalled())
+    ) {
+      this._antigravityRefreshInFlight = true;
+      void resolveQuota({
+        providerId: 'antigravity',
+        preferFresh: true,
+        allowApi: agyCliAvailable,
+      })
+        .then((agQuota) => {
+          if (agQuota.available || this._sessionMonitor.getProvider().id === 'antigravity') {
+            this._lastQuotaByProvider.set('antigravity', agQuota);
+            this._postQuotaMap();
+            this._writeStateFile();
+          }
+        })
+        .catch(() => {
+          // Best-effort Antigravity quota refresh
+        })
+        .finally(() => {
+          this._antigravityRefreshInFlight = false;
+        });
     }
   }
 

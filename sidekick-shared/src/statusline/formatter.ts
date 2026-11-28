@@ -3,6 +3,7 @@ import type { QuotaState, QuotaWindow } from '../quota';
 import {
   FIVE_HOUR_WINDOW_MS,
   SEVEN_DAY_WINDOW_MS,
+  extraQuotaRows,
   formatQuotaAge,
   quotaWindowApplies,
   quotaWindowHasData,
@@ -129,19 +130,23 @@ export function formatStatusline(input: StatuslineInput): string {
         ? compactWindowName(quota.sevenDayLabel, '7d')
         : '7d';
   const first =
-    selected.providerId === 'gemini'
+    selected.providerId === 'gemini' || selected.providerId === 'antigravity'
       ? {
           label: firstFallback,
           window: quota.fiveHour,
-          windowMs: quota.fiveHour.windowMs ?? 24 * 3_600_000,
+          windowMs:
+            quota.fiveHour.windowMs ??
+            (selected.providerId === 'gemini' ? 24 * 3_600_000 : FIVE_HOUR_WINDOW_MS),
         }
       : describeWindow(quota.fiveHour, firstFallback, FIVE_HOUR_WINDOW_MS);
   const second =
-    selected.providerId === 'gemini'
+    selected.providerId === 'gemini' || selected.providerId === 'antigravity'
       ? {
           label: secondFallback,
           window: quota.sevenDay,
-          windowMs: quota.sevenDay.windowMs ?? 24 * 3_600_000,
+          windowMs:
+            quota.sevenDay.windowMs ??
+            (selected.providerId === 'gemini' ? 24 * 3_600_000 : SEVEN_DAY_WINDOW_MS),
         }
       : describeWindow(quota.sevenDay, secondFallback, SEVEN_DAY_WINDOW_MS);
   // Lead with the first window whenever the plan has it (even idle); fall back
@@ -153,6 +158,15 @@ export function formatStatusline(input: StatuslineInput): string {
   if (eta != null) segments.push(`~${formatMinutes(eta)} left`);
   if (leadWithFirst && quotaWindowHasData(quota.sevenDay) && quota.sevenDay.utilization > 0) {
     segments.push(`${second.label} ${Math.round(clampPercent(quota.sevenDay.utilization))}%`);
+  }
+  if (selected.providerId === 'antigravity') {
+    for (const extra of extraQuotaRows(quota)) {
+      if (extra.utilization > 0) {
+        segments.push(
+          `${compactWindowName(extra.label, extra.label)} ${Math.round(clampPercent(extra.utilization))}%`,
+        );
+      }
+    }
   }
   if (quota.freshness && quota.freshness !== 'fresh') {
     segments.push(`(${formatQuotaAge(quota.ageMs)})`);
@@ -186,6 +200,10 @@ function compactWindowName(label: string | undefined, fallback: string): string 
   if (!cleaned) return fallback;
   if (/^5-?hour$/i.test(cleaned)) return '5h';
   if (/^(7-?day|weekly)$/i.test(cleaned)) return '7d';
+  const fiveHourScoped = cleaned.match(/^5-?hour\s+(\(.+\))$/i);
+  if (fiveHourScoped) return `5h ${fiveHourScoped[1]}`;
+  const weeklyScoped = cleaned.match(/^(?:7-?day|weekly)\s+(\(.+\))$/i);
+  if (weeklyScoped) return `7d ${weeklyScoped[1]}`;
   return cleaned;
 }
 

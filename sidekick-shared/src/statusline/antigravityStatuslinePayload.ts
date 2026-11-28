@@ -163,7 +163,7 @@ function parseQuotaBuckets(raw: Record<string, unknown>): {
         const resetEpoch = num(entry.reset);
         const resetTime =
           str(entry.reset_time) ??
-          (resetEpoch !== undefined
+          (resetEpoch !== undefined && resetEpoch > 0
             ? new Date(resetEpoch > 1e12 ? resetEpoch : resetEpoch * 1000).toISOString()
             : undefined);
         if (!buckets.has(id)) {
@@ -240,16 +240,54 @@ export function parseAntigravityStatuslinePayload(
   };
 }
 
-function bucketLabel(id: string): string {
+const MIN_VALID_RESET_MS = 946_684_800_000; // 2000-01-01T00:00:00.000Z — rejects Unix epoch 0 sentinels
+
+function bucketFamily(id: string): string | undefined {
   const lower = id.toLowerCase();
-  if (lower === 'default' || lower === 'primary' || lower.includes('5h')) return '5-Hour';
-  if (lower.includes('week') || lower.includes('7d')) return 'Weekly';
-  if (lower.includes('day') || lower.includes('24h') || lower.includes('daily')) return 'Daily';
-  return id
+  if (
+    lower === 'default' ||
+    lower === 'primary' ||
+    lower === '5h' ||
+    lower === 'weekly' ||
+    lower === '7d' ||
+    lower === 'daily' ||
+    lower === '24h'
+  ) {
+    return undefined;
+  }
+  const stripped = lower
+    .replace(/[-_\s]*(?:5h|five[-_]?hour|weekly|week|7d|daily|24h|day|default|primary)$/i, '')
+    .trim();
+  return stripped.length > 0 && stripped !== lower ? stripped : undefined;
+}
+
+function formatFamilyLabel(family: string): string {
+  const lower = family.toLowerCase();
+  if (lower === '3p') return 'Claude/GPT';
+  if (lower === 'openai') return 'OpenAI';
+  return lower
     .split(/[-_\s]+/)
     .filter(Boolean)
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');
+}
+
+function bucketLabel(id: string, includeFamily: boolean = false): string {
+  const lower = id.toLowerCase();
+  const family = bucketFamily(id);
+  let base: string;
+  if (lower === 'default' || lower === 'primary' || lower.includes('5h')) base = '5-Hour';
+  else if (lower.includes('week') || lower.includes('7d')) base = 'Weekly';
+  else if (lower.includes('day') || lower.includes('24h') || lower.includes('daily'))
+    base = 'Daily';
+  else {
+    return id
+      .split(/[-_\s]+/)
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(' ');
+  }
+  return includeFamily && family ? `${base} (${formatFamilyLabel(family)})` : base;
 }
 
 function inferWindowMs(id: string): number {
@@ -264,9 +302,9 @@ function inferWindowMs(id: string): number {
 function resolveBucketResetIso(bucket: AntigravityStatuslineQuotaBucket, nowMs: number): string {
   if (bucket.resetTime) {
     const ms = Date.parse(bucket.resetTime);
-    if (Number.isFinite(ms)) return new Date(ms).toISOString();
+    if (Number.isFinite(ms) && ms > MIN_VALID_RESET_MS) return new Date(ms).toISOString();
   }
-  if (bucket.resetInSeconds !== undefined && bucket.resetInSeconds >= 0) {
+  if (bucket.resetInSeconds !== undefined && bucket.resetInSeconds > 0) {
     return new Date(nowMs + bucket.resetInSeconds * 1000).toISOString();
   }
   return '';
@@ -280,6 +318,32 @@ function resolveBucketUtilization(bucket: AntigravityStatuslineQuotaBucket): num
     return Math.round((1 - clamped) * 1000) / 10;
   }
   return 0;
+}
+
+function isShortWindowId(id: string): boolean {
+  const lower = id.toLowerCase();
+  return lower === 'default' || lower === 'primary' || lower.includes('5h');
+}
+
+function isLongWindowId(id: string): boolean {
+  const lower = id.toLowerCase();
+  return lower.includes('week') || lower.includes('7d');
+}
+
+function matchesActiveModel(id: string, modelId?: string): boolean {
+  if (!modelId) return false;
+  const modelLower = modelId.toLowerCase();
+  const idLower = id.toLowerCase();
+  if (modelLower.includes('gemini')) return idLower.includes('gemini');
+  if (
+    modelLower.includes('claude') ||
+    modelLower.includes('opus') ||
+    modelLower.includes('sonnet') ||
+    modelLower.includes('haiku')
+  ) {
+    return idLower.includes('claude') || idLower.includes('3p');
+  }
+  return false;
 }
 
 export interface QuotaFromAntigravityStatuslineOptions {
@@ -303,56 +367,92 @@ export function quotaFromAntigravityStatuslinePayload(
   const nowMs = now.getTime();
   const capturedAt = now.toISOString();
 
-  // Pick primary bucket: explicit activeBucketId -> 5h/default -> first bucket.
-  const primary =
-    (payload.activeBucketId ? usable.find((b) => b.id === payload.activeBucketId) : undefined) ??
-    usable.find((b) => {
-      const lower = b.id.toLowerCase();
-      return lower === 'default' || lower.includes('5h') || lower === 'primary';
-    }) ??
-    usable[0];
+  const resolved = usable.map((bucket) => {
+    const utilization = resolveBucketUtilization(bucket);
+    const resetsAt = resolveBucketResetIso(bucket, nowMs);
+    const resetMs = resetsAt ? Date.parse(resetsAt) : NaN;
+    const active = (Number.isFinite(resetMs) && resetMs > nowMs) || utilization > 0;
+    return {
+      bucket,
+      family: bucketFamily(bucket.id),
+      utilization,
+      resetsAt,
+      active,
+    };
+  });
 
-  // Pick secondary bucket: weekly/7d bucket if distinct, else next bucket if any.
-  const remaining = usable.filter((b) => b.id !== primary.id);
-  const secondary =
-    remaining.find((b) => {
-      const lower = b.id.toLowerCase();
-      return lower.includes('week') || lower.includes('7d');
-    }) ?? remaining[0];
+  const families = new Set(resolved.map((entry) => entry.family).filter(Boolean));
+  const multiFamily = families.size > 1;
+  const activeModelId = payload.model?.id;
+  const anyActive = resolved.some((entry) => entry.active);
+
+  // Pick primary bucket: prefer active buckets (future reset or >0% usage) and the active model's
+  // family so unused 0% / epoch-0 3P buckets never eclipse live Gemini windows (or vice versa).
+  const explicitActive = payload.activeBucketId
+    ? resolved.find((entry) => entry.bucket.id === payload.activeBucketId)
+    : undefined;
+  const primaryEntry =
+    (explicitActive && (explicitActive.active || !anyActive) ? explicitActive : undefined) ??
+    resolved.find(
+      (e) =>
+        e.active && matchesActiveModel(e.bucket.id, activeModelId) && isShortWindowId(e.bucket.id),
+    ) ??
+    resolved.find((e) => e.active && isShortWindowId(e.bucket.id)) ??
+    resolved.find((e) => e.active && matchesActiveModel(e.bucket.id, activeModelId)) ??
+    resolved.find((e) => e.active) ??
+    resolved.find(
+      (e) => matchesActiveModel(e.bucket.id, activeModelId) && isShortWindowId(e.bucket.id),
+    ) ??
+    resolved.find((e) => isShortWindowId(e.bucket.id)) ??
+    resolved[0];
+
+  // Pick secondary bucket: prefer the weekly/7d window from the same family as primary.
+  const remaining = resolved.filter((e) => e.bucket.id !== primaryEntry.bucket.id);
+  const sameFamily = (e: (typeof resolved)[number]) =>
+    primaryEntry.family !== undefined && e.family === primaryEntry.family;
+  const secondaryEntry =
+    remaining.find((e) => e.active && sameFamily(e) && isLongWindowId(e.bucket.id)) ??
+    remaining.find((e) => e.active && isLongWindowId(e.bucket.id)) ??
+    remaining.find((e) => sameFamily(e) && isLongWindowId(e.bucket.id)) ??
+    remaining.find((e) => isLongWindowId(e.bucket.id)) ??
+    remaining.find((e) => e.active && sameFamily(e)) ??
+    remaining.find((e) => e.active) ??
+    remaining[0];
+
+  const primary = primaryEntry.bucket;
+  const secondary = secondaryEntry?.bucket;
 
   const primaryWindowMs = inferWindowMs(primary.id);
   const secondaryWindowMs = secondary ? inferWindowMs(secondary.id) : SEVEN_DAY_WINDOW_MS;
 
-  const extraBuckets = remaining.filter((b) => b.id !== secondary?.id);
+  const extraEntries = remaining.filter((e) => e.bucket.id !== secondary?.id);
   const limits: QuotaLimitRow[] | undefined =
-    extraBuckets.length > 0
-      ? extraBuckets.map((bucket) => {
-          const utilization = resolveBucketUtilization(bucket);
-          const resetsAt = resolveBucketResetIso(bucket, nowMs);
-          const windowMs = inferWindowMs(bucket.id);
-          const projected = projectWindow(utilization, resetsAt, windowMs, capturedAt);
+    extraEntries.length > 0
+      ? extraEntries.map((entry) => {
+          const windowMs = inferWindowMs(entry.bucket.id);
+          const projected = projectWindow(entry.utilization, entry.resetsAt, windowMs, capturedAt);
           return {
             kind: 'antigravity_bucket',
             group: 'bucket',
-            label: bucketLabel(bucket.id),
-            utilization,
-            resetsAt,
+            label: bucketLabel(entry.bucket.id, multiFamily || Boolean(entry.family)),
+            utilization: entry.utilization,
+            resetsAt: entry.resetsAt,
             windowMs,
             ...(projected !== undefined ? { projected } : {}),
-            scopeModel: bucket.id,
+            scopeModel: entry.bucket.id,
           };
         })
       : undefined;
 
   const fiveHour = {
-    utilization: resolveBucketUtilization(primary),
-    resetsAt: resolveBucketResetIso(primary, nowMs),
+    utilization: primaryEntry.utilization,
+    resetsAt: primaryEntry.resetsAt,
     windowMs: primaryWindowMs,
   };
-  const sevenDay = secondary
+  const sevenDay = secondaryEntry
     ? {
-        utilization: resolveBucketUtilization(secondary),
-        resetsAt: resolveBucketResetIso(secondary, nowMs),
+        utilization: secondaryEntry.utilization,
+        resetsAt: secondaryEntry.resetsAt,
         windowMs: secondaryWindowMs,
       }
     : {
@@ -367,7 +467,7 @@ export function quotaFromAntigravityStatuslinePayload(
     primaryWindowMs,
     capturedAt,
   );
-  const projectedSevenDay = secondary
+  const projectedSevenDay = secondaryEntry
     ? projectWindow(sevenDay.utilization, sevenDay.resetsAt, secondaryWindowMs, capturedAt)
     : undefined;
 
@@ -382,8 +482,10 @@ export function quotaFromAntigravityStatuslinePayload(
     capturedSource: 'statusline',
     capturedAt,
     stale: false,
-    fiveHourLabel: bucketLabel(primary.id),
-    sevenDayLabel: secondary ? bucketLabel(secondary.id) : 'Weekly',
+    fiveHourLabel: bucketLabel(primary.id, multiFamily || Boolean(primaryEntry.family)),
+    sevenDayLabel: secondary
+      ? bucketLabel(secondary.id, multiFamily || Boolean(secondaryEntry?.family))
+      : 'Weekly',
     ...(payload.planLabel ? { planLabel: payload.planLabel } : {}),
     ...(limits ? { limits } : {}),
   };

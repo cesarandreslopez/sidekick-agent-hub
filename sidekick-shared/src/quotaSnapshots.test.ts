@@ -456,4 +456,35 @@ describe('readQuotaSnapshot freshness', { timeout: 30_000 }, () => {
     expect(stale?.freshness).toBe('stale');
     expect(stale?.ageMs).toBe(86_400_000);
   });
+
+  it('does not let a same-timestamp stripped history write clobber richer snapshot labels and windowMs', () => {
+    const capturedAt = '2026-11-28T14:03:18.528Z';
+    writeQuotaSnapshot('antigravity', 'default', {
+      fiveHour: { utilization: 3.1, resetsAt: '2026-11-28T17:24:32.000Z', windowMs: 18_000_000 },
+      sevenDay: { utilization: 3.2, resetsAt: '2026-12-05T02:57:42.000Z', windowMs: 604_800_000 },
+      available: true,
+      providerId: 'antigravity',
+      source: 'statusline',
+      capturedAt,
+      fiveHourLabel: '5-Hour (Gemini)',
+      sevenDayLabel: 'Weekly (Gemini)',
+    });
+    // Simulates the follow-up writeQuotaSnapshot() inside appendQuotaHistorySample().
+    writeQuotaSnapshot('antigravity', 'default', {
+      fiveHour: { utilization: 3.1, resetsAt: '2026-11-28T17:24:32.000Z' },
+      sevenDay: { utilization: 3.2, resetsAt: '2026-12-05T02:57:42.000Z' },
+      available: true,
+      providerId: 'antigravity',
+      source: 'statusline',
+      capturedAt,
+    });
+
+    const cached = readQuotaSnapshot('antigravity', 'default', new Date(capturedAt));
+    expect(cached).toMatchObject({
+      fiveHourLabel: '5-Hour (Gemini)',
+      sevenDayLabel: 'Weekly (Gemini)',
+      fiveHour: { utilization: 3.1, windowMs: 18_000_000 },
+      sevenDay: { utilization: 3.2, windowMs: 604_800_000 },
+    });
+  });
 });

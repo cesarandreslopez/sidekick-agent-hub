@@ -39,8 +39,9 @@ import {
   writeStateFile,
   GeminiQuotaWatcher,
   hasGeminiOauthCredentials,
+  isAntigravityCliAvailable,
   isAntigravityInstalled,
-  resolveAntigravityQuota,
+  resolveQuota,
 } from 'sidekick-shared';
 import { applyClaudeSubagentMeta } from '../dashboard/subagentEvidence';
 import type {
@@ -901,9 +902,23 @@ export async function dashboardAction(_opts: Record<string, unknown>, cmd: Comma
   function evaluateAndNotifyQuota(quota: Parameters<typeof evaluateQuotaThresholds>[0]): void {
     const evaluated = evaluateQuotaThresholds(quota, DEFAULT_QUOTA_THRESHOLDS, quotaAlertMemory);
     quotaAlertMemory = evaluated.memory;
+    const providerLabel =
+      quota.providerId === 'codex'
+        ? 'Codex'
+        : quota.providerId === 'zai'
+          ? 'z.ai'
+          : quota.providerId === 'gemini'
+            ? 'Gemini CLI'
+            : quota.providerId === 'antigravity'
+              ? 'Antigravity'
+              : 'Claude';
     for (const alert of evaluated.alerts) {
+      const windowLabel = alert.window === 'fiveHour' ? quota.fiveHourLabel : quota.sevenDayLabel;
       pushNotice(
-        describeQuotaThresholdAlert(alert),
+        describeQuotaThresholdAlert(alert, {
+          providerLabel,
+          ...(windowLabel ? { windowLabel } : {}),
+        }),
         alert.severity === 'critical' ? 'error' : 'warning',
       );
     }
@@ -927,22 +942,34 @@ export async function dashboardAction(_opts: Record<string, unknown>, cmd: Comma
     scheduleRender();
   });
 
+  let antigravityRefreshInFlight = false;
   function refreshAntigravityQuota(): void {
-    if (stopped) return;
-    if (activeProvider.id !== 'antigravity' && !isAntigravityInstalled()) return;
-    try {
-      const quota = resolveAntigravityQuota();
-      if (activeProvider.id === 'antigravity') {
-        state.setQuota(quota);
-        if (quota.available) evaluateAndNotifyQuota(quota);
-      } else if (quota.available) {
-        state.setSecondaryQuota('antigravity', quota);
-      }
-      writeDashboardState();
-      scheduleRender();
-    } catch {
-      // Best-effort local snapshot read
-    }
+    if (stopped || antigravityRefreshInFlight) return;
+    const cliAvailable = isAntigravityCliAvailable();
+    if (activeProvider.id !== 'antigravity' && !cliAvailable && !isAntigravityInstalled()) return;
+    antigravityRefreshInFlight = true;
+    void resolveQuota({
+      providerId: 'antigravity',
+      preferFresh: true,
+      allowApi: cliAvailable,
+    })
+      .then((quota) => {
+        if (stopped) return;
+        if (activeProvider.id === 'antigravity') {
+          state.setQuota(quota);
+          if (quota.available) evaluateAndNotifyQuota(quota);
+        } else if (quota.available) {
+          state.setSecondaryQuota('antigravity', quota);
+        }
+        writeDashboardState();
+        scheduleRender();
+      })
+      .catch(() => {
+        // Best-effort quota refresh
+      })
+      .finally(() => {
+        antigravityRefreshInFlight = false;
+      });
   }
 
   // Public state.json for external tools (tmux, menu bars): written on the

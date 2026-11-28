@@ -12,6 +12,7 @@ import {
   formatUsageCreditBalance,
   describeQuotaFailure,
   hasGeminiOauthCredentials,
+  isAntigravityCliAvailable,
   isAntigravityStatuslineConfigured,
   quotaWindowApplies,
   quotaWindowHasData,
@@ -118,7 +119,7 @@ const API_LABELS: Record<ResolvedQuota['runtimeProvider'], string> = {
   codex: 'Codex usage API',
   zai: 'z.ai quota API',
   gemini: 'Google Code Assist API',
-  antigravity: 'Antigravity status-line probe',
+  antigravity: 'Antigravity CLI (/usage)',
 };
 
 function capturedSourceLabel(source: ResolvedQuota['capturedSource']): string {
@@ -248,7 +249,7 @@ export async function quotaAction(_opts: Record<string, unknown>, cmd: Command):
   }
 
   if (normalizedProvider === 'antigravity') {
-    await antigravityQuotaAction(jsonOutput);
+    await antigravityQuotaAction(localOpts, jsonOutput);
     return;
   }
 
@@ -287,7 +288,7 @@ export async function quotaAction(_opts: Record<string, unknown>, cmd: Command):
 
   if (provider.id === 'antigravity') {
     provider.dispose();
-    await antigravityQuotaAction(jsonOutput);
+    await antigravityQuotaAction(localOpts, jsonOutput);
     return;
   }
 
@@ -745,17 +746,27 @@ function printGeminiQuota(quota: ResolvedQuota<'gemini'>, resolved: ResolvedActi
 
 // ── Antigravity (`agy`) ──
 
-async function fetchAntigravityQuotaPayload(): Promise<{
+async function fetchAntigravityQuotaPayload(localOpts: Record<string, unknown> = {}): Promise<{
   quota: ResolvedQuota<'antigravity'>;
-  configured: boolean;
+  detected: boolean;
 }> {
-  const configured = isAntigravityStatuslineConfigured();
-  const quota = await resolveQuota({ providerId: 'antigravity' });
-  return { quota, configured };
+  const detected = isAntigravityCliAvailable() || isAntigravityStatuslineConfigured();
+  const quota = await resolveQuota({
+    providerId: 'antigravity',
+    preferFresh: !localOpts.refresh,
+    allowApi: detected || Boolean(localOpts.refresh),
+  });
+  return { quota, detected };
 }
 
-async function antigravityQuotaAction(jsonOutput: boolean): Promise<void> {
-  const { quota } = await fetchAntigravityQuotaPayload();
+async function antigravityQuotaAction(
+  localOpts: Record<string, unknown>,
+  jsonOutput: boolean,
+): Promise<void> {
+  const { quota } = await fetchAntigravityQuotaPayload({
+    ...localOpts,
+    refresh: localOpts.refresh,
+  });
 
   if (!quota.available) {
     process.exitCode = 1;
@@ -843,7 +854,7 @@ async function allQuotaAction(
     fetchCodexQuotaPayload(codexProvider, globalOpts),
     fetchZaiQuotaPayload(localOpts),
     fetchGeminiQuotaPayload(localOpts),
-    fetchAntigravityQuotaPayload(),
+    fetchAntigravityQuotaPayload(localOpts),
   ]);
   if (
     !claude.available ||
@@ -900,8 +911,8 @@ async function allQuotaAction(
     }
   }
 
-  // Show Antigravity only when a status-line sample exists or statusLine is configured for Sidekick.
-  if (antigravity.quota.available || antigravity.configured) {
+  // Show Antigravity when a snapshot exists, `agy` CLI is installed, or statusLine is configured.
+  if (antigravity.quota.available || antigravity.detected) {
     process.stdout.write('\n' + chalk.bold('Antigravity\n'));
     if (antigravity.quota.available) {
       printAntigravityQuota(antigravity.quota);

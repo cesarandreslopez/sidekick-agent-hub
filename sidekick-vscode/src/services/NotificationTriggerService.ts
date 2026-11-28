@@ -616,9 +616,13 @@ export class NotificationTriggerService implements vscode.Disposable {
               ? 'Antigravity'
               : 'Claude';
     for (const alert of alerts) {
+      const windowLabel = alert.window === 'fiveHour' ? quota.fiveHourLabel : quota.sevenDayLabel;
       this.fireNotification(
         'Quota',
-        describeQuotaThresholdAlert(alert, { providerLabel }),
+        describeQuotaThresholdAlert(alert, {
+          providerLabel,
+          ...(windowLabel ? { windowLabel } : {}),
+        }),
         alert.severity === 'critical' ? 'error' : 'warning',
         {
           triggerId: 'quota-threshold',

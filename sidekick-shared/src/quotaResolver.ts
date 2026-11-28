@@ -56,6 +56,8 @@ import {
   ANTIGRAVITY_DEFAULT_ACCOUNT_ID,
   ANTIGRAVITY_STATUSLINE_SETUP_HINT,
   enrichAntigravityQuota,
+  fetchAntigravityQuotaFromCli,
+  type AntigravityCliFetchOptions,
 } from './antigravityQuota';
 
 /** Providers the resolver knows how to read. `opencode` callers map to `zai`. */
@@ -131,6 +133,8 @@ export interface ResolveQuotaOptions<T extends QuotaResolveProviderId = QuotaRes
   gemini?: GeminiQuotaApiOptions;
   /** Gemini account resolution; defaults to the self-healing registry lookup. */
   resolveGeminiAccount?: (options: { selfHeal?: boolean }) => ResolvedActiveAccount;
+  /** Antigravity CLI `/usage` fetch options. */
+  antigravity?: AntigravityCliFetchOptions;
 }
 
 const ZAI_DEFAULT_ACCOUNT_ID = 'default';
@@ -293,17 +297,11 @@ async function fetchFromApi(
         capturedAt,
       });
     case 'antigravity':
-      // Antigravity quota arrives via the zero-network official status-line probe;
-      // there is no external API call to make here.
-      return {
-        ...zeroWindows(),
-        available: false,
-        error: ANTIGRAVITY_STATUSLINE_SETUP_HINT,
-        failureKind: 'unknown',
-        providerId: 'antigravity',
-        source: 'cache',
+      return fetchAntigravityQuotaFromCli({
+        ...options.antigravity,
+        now: options.now,
         capturedAt,
-      };
+      });
     case 'zai':
       return fetchZaiQuotaFromApi({ ...options.zai, fetchImpl: options.fetchImpl, capturedAt });
   }
@@ -427,7 +425,7 @@ export async function resolveQuota<T extends QuotaResolveProviderId>(
   }
 
   let apiState: QuotaState | null = null;
-  if (allowApi && providerId !== 'antigravity') {
+  if (allowApi) {
     apiState = await fetchFromApi(options, identity, capturedAt);
     if (apiState.available) {
       if (identity.accountId) {

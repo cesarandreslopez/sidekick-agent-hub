@@ -1,10 +1,12 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ANTIGRAVITY_STATUSLINE_SETUP_HINT,
+  fetchAntigravityQuotaFromCli,
   isAntigravityStatuslineConfigured,
+  parseAntigravityCliUsageJson,
   resolveAntigravityQuota,
 } from './antigravityQuota';
 
@@ -105,5 +107,124 @@ describe('resolveAntigravityQuota', () => {
     });
     expect(result.available).toBe(false);
     expect(result.error).toContain('expired');
+  });
+});
+
+describe('parseAntigravityCliUsageJson & fetchAntigravityQuotaFromCli', () => {
+  const realUsageJson = JSON.stringify({
+    conversation_id: '',
+    status: 'SUCCESS',
+    duration_seconds: 0,
+    num_turns: 0,
+    command: {
+      name: 'usage',
+      data: {
+        groups: [
+          {
+            name: 'Gemini Models',
+            buckets: [
+              {
+                id: 'gemini-weekly',
+                name: 'Weekly Limit Remaining',
+                window: 'weekly',
+                remaining_fraction: 0.9597,
+                reset_time: '2026-12-05T02:57:42Z',
+              },
+              {
+                id: 'gemini-5h',
+                name: 'Five Hour Limit Remaining',
+                window: '5h',
+                remaining_fraction: 0.9565,
+                reset_time: '2026-11-28T17:24:32Z',
+              },
+            ],
+          },
+          {
+            name: 'Claude and GPT models',
+            buckets: [
+              {
+                id: '3p-weekly',
+                name: 'Weekly Limit Remaining',
+                window: 'weekly',
+                remaining_fraction: 1,
+                reset_time: '1970-01-01T00:00:00Z',
+              },
+              {
+                id: '3p-5h',
+                name: 'Five Hour Limit Remaining',
+                window: '5h',
+                remaining_fraction: 1,
+                reset_time: '1970-01-01T00:00:00Z',
+              },
+            ],
+          },
+        ],
+      },
+    },
+  });
+
+  it('parses official agy -p /usage JSON with clear group labels and strips 1970 resets', () => {
+    const now = new Date('2026-11-28T14:16:30.000Z');
+    const quota = parseAntigravityCliUsageJson(realUsageJson, { now });
+
+    expect(quota).not.toBeNull();
+    expect(quota?.available).toBe(true);
+    expect(quota?.source).toBe('api');
+    expect(quota?.fiveHourLabel).toBe('5-Hour (Gemini)');
+    expect(quota?.sevenDayLabel).toBe('Weekly (Gemini)');
+    expect(quota?.fiveHour.utilization).toBe(4.3);
+    expect(quota?.fiveHour.resetsAt).toBe('2026-11-28T17:24:32.000Z');
+    expect(quota?.sevenDay.utilization).toBe(4);
+    expect(quota?.sevenDay.resetsAt).toBe('2026-12-05T02:57:42.000Z');
+    expect(quota?.limits).toHaveLength(2);
+    expect(quota?.limits?.[0]).toMatchObject({
+      label: '5-Hour (Claude/GPT)',
+      utilization: 0,
+      resetsAt: '',
+      scopeModel: '3p-5h',
+    });
+    expect(quota?.limits?.[1]).toMatchObject({
+      label: 'Weekly (Claude/GPT)',
+      utilization: 0,
+      resetsAt: '',
+      scopeModel: '3p-weekly',
+    });
+  });
+
+  it('invokes agy with AGY_CLI_DISABLE_AUTO_UPDATE=true and classifies auth/network errors', async () => {
+    const execImpl = vi.fn(async () => ({ stdout: realUsageJson, stderr: '' }));
+    const live = await fetchAntigravityQuotaFromCli({
+      binaryPath: '/usr/local/bin/agy',
+      now: new Date('2026-11-28T14:16:30.000Z'),
+      execImpl,
+    });
+
+    expect(live.available).toBe(true);
+    expect(live.fiveHourLabel).toBe('5-Hour (Gemini)');
+    expect(execImpl).toHaveBeenCalledWith(
+      '/usr/local/bin/agy',
+      ['-p', '/usage', '--output-format', 'json', '--print-timeout', '15s'],
+      expect.objectContaining({
+        env: expect.objectContaining({ AGY_CLI_DISABLE_AUTO_UPDATE: 'true' }),
+      }),
+    );
+
+    const authFailed = await fetchAntigravityQuotaFromCli({
+      binaryPath: '/usr/local/bin/agy',
+      execImpl: vi.fn(async () => {
+        throw Object.assign(new Error('exit 1'), { stderr: 'Not logged in. Please sign in.' });
+      }),
+    });
+    expect(authFailed.available).toBe(false);
+    expect(authFailed.failureKind).toBe('auth');
+
+    const timedOut = await fetchAntigravityQuotaFromCli({
+      binaryPath: '/usr/local/bin/agy',
+      execImpl: vi.fn(async () => {
+        throw Object.assign(new Error('timed out'), { killed: true });
+      }),
+    });
+    expect(timedOut.available).toBe(false);
+    expect(timedOut.failureKind).toBe('network');
   });
 });

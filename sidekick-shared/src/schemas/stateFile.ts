@@ -43,6 +43,8 @@ export const stateFileQuotaLimitSchema = z.object({
 export const stateFileQuotaSchema = z.object({
   fiveHour: stateFileQuotaWindowSchema,
   sevenDay: stateFileQuotaWindowSchema,
+  fiveHourLabel: z.string().optional(),
+  sevenDayLabel: z.string().optional(),
   source: z.enum(['api', 'session', 'cache', 'statusline']).nullable(),
   capturedSource: z.enum(['api', 'session', 'statusline']).nullable(),
   capturedAt: z.string().nullable(),

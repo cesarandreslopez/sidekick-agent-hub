@@ -630,8 +630,14 @@ export class SessionsPanel implements SidePanel {
           lines.push(quotaBarLine(sevenLabel, q.sevenDay.utilization, q.projectedSevenDay));
         }
         for (const row of extraQuotaRows(q)) {
-          const scope = row.scopeModel ?? row.scopeSurface;
-          const label = `${quotaWindowShortLabel(row.windowMs, row.group || row.kind)}${scope ? ` ${scope}` : ''}`;
+          const label =
+            row.kind === 'antigravity_bucket' || row.kind === 'daily_model'
+              ? row.label
+              : `${quotaWindowShortLabel(row.windowMs, row.group || row.kind)}${
+                  (row.scopeModel ?? row.scopeSurface)
+                    ? ` ${row.scopeModel ?? row.scopeSurface}`
+                    : ''
+                }`;
           lines.push(quotaBarLine(label, row.utilization, row.projected));
         }
         if (
@@ -694,6 +700,11 @@ export class SessionsPanel implements SidePanel {
             if (quotaWindowApplies(sq.sevenDay)) {
               const l = sq.sevenDayLabel ?? quotaWindowShortLabel(sq.sevenDay.windowMs, '7d');
               parts.push(`${l} ${Math.round(sq.sevenDay.utilization)}%`);
+            }
+            for (const row of extraQuotaRows(sq)) {
+              if (pid === 'antigravity' || row.utilization > 0) {
+                parts.push(`${row.label} ${Math.round(row.utilization)}%`);
+              }
             }
             if (parts.length > 0) {
               lines.push(`  {bold}${name}{/bold}  ${parts.join('  {grey-fg}·{/grey-fg}  ')}`);

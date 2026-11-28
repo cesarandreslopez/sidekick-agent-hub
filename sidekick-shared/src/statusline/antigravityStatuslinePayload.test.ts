@@ -81,7 +81,8 @@ describe('antigravityStatuslinePayload', () => {
       now,
     });
     expect(line).toContain('acct:agy');
-    expect(line).toContain('35%');
+    expect(line).toContain('5h (Gemini) 35%');
+    expect(line).toContain('7d (Gemini) 20%');
     expect(line).toContain('ctx 12%');
     expect(line).toContain('$0.04');
   });
@@ -104,5 +105,41 @@ describe('antigravityStatuslinePayload', () => {
       }),
     );
     expect(fromAccount?.planLabel).toBe('Google AI Pro');
+  });
+
+  it('prefers active buckets over unused epoch-0 buckets and strips 1970 sentinel resets', () => {
+    const now = new Date('2026-11-28T14:03:18.528Z');
+    const realPayload = JSON.stringify({
+      product: 'antigravity',
+      model: { id: 'gemini-4-neon-high', display_name: 'Gemini 4 Neon (High)' },
+      quota: {
+        '3p-5h': { remaining_fraction: 1, reset_time: '1970-01-01T00:00:00.000Z' },
+        '3p-weekly': { remaining_fraction: 1, reset_time: '1970-01-01T00:00:00.000Z' },
+        'gemini-5h': { remaining_fraction: 0.969, reset_time: '2026-11-28T17:24:32.000Z' },
+        'gemini-weekly': { remaining_fraction: 0.968, reset_time: '2026-12-05T02:57:42.000Z' },
+      },
+    });
+    const parsed = parseAntigravityStatuslinePayload(realPayload)!;
+    const quota = quotaFromAntigravityStatuslinePayload(parsed, { now })!;
+
+    expect(quota.fiveHour.utilization).toBe(3.1);
+    expect(quota.fiveHour.resetsAt).toBe('2026-11-28T17:24:32.000Z');
+    expect(quota.fiveHourLabel).toBe('5-Hour (Gemini)');
+    expect(quota.sevenDay.utilization).toBe(3.2);
+    expect(quota.sevenDay.resetsAt).toBe('2026-12-05T02:57:42.000Z');
+    expect(quota.sevenDayLabel).toBe('Weekly (Gemini)');
+    expect(quota.limits).toHaveLength(2);
+    expect(quota.limits?.[0]).toMatchObject({
+      label: '5-Hour (Claude/GPT)',
+      utilization: 0,
+      resetsAt: '',
+      scopeModel: '3p-5h',
+    });
+    expect(quota.limits?.[1]).toMatchObject({
+      label: 'Weekly (Claude/GPT)',
+      utilization: 0,
+      resetsAt: '',
+      scopeModel: '3p-weekly',
+    });
   });
 });

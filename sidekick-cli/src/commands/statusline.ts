@@ -70,12 +70,27 @@ export function readStatuslineStdin(
 
 function sameWindows(left: QuotaState | null, right: QuotaState): boolean {
   if (!left) return false;
+  const leftLimits = left.limits ?? [];
+  const rightLimits = right.limits ?? [];
+  if (leftLimits.length !== rightLimits.length) return false;
+  for (let i = 0; i < leftLimits.length; i++) {
+    if (
+      leftLimits[i].label !== rightLimits[i].label ||
+      leftLimits[i].utilization !== rightLimits[i].utilization ||
+      leftLimits[i].resetsAt !== rightLimits[i].resetsAt
+    ) {
+      return false;
+    }
+  }
   return (
     Boolean(left.fiveHour.absent) === Boolean(right.fiveHour.absent) &&
+    Boolean(left.sevenDay.absent) === Boolean(right.sevenDay.absent) &&
     left.fiveHour.utilization === right.fiveHour.utilization &&
     left.fiveHour.resetsAt === right.fiveHour.resetsAt &&
     left.sevenDay.utilization === right.sevenDay.utilization &&
-    left.sevenDay.resetsAt === right.sevenDay.resetsAt
+    left.sevenDay.resetsAt === right.sevenDay.resetsAt &&
+    left.fiveHourLabel === right.fiveHourLabel &&
+    left.sevenDayLabel === right.sevenDayLabel
   );
 }
 

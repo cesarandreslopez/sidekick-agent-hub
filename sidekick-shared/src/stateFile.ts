@@ -51,6 +51,10 @@ export interface StateFileQuotaLimit {
 export interface StateFileQuota {
   fiveHour: StateFileQuotaWindow;
   sevenDay: StateFileQuotaWindow;
+  /** Display label for `fiveHour` when provider-specific (e.g. `5-Hour (Gemini)`). */
+  fiveHourLabel?: string;
+  /** Display label for `sevenDay` when provider-specific (e.g. `Weekly (Gemini)`). */
+  sevenDayLabel?: string;
   /** How the sample was obtained (`cache` when read back from the snapshot store). */
   source: 'api' | 'session' | 'cache' | 'statusline' | null;
   /** Original origin of a cached sample. */
@@ -225,6 +229,8 @@ export function quotaToStateFile(
   return {
     fiveHour: stateFileWindow(quota.fiveHour),
     sevenDay: stateFileWindow(quota.sevenDay),
+    ...(quota.fiveHourLabel ? { fiveHourLabel: quota.fiveHourLabel } : {}),
+    ...(quota.sevenDayLabel ? { sevenDayLabel: quota.sevenDayLabel } : {}),
     source: quota.source ?? null,
     capturedSource: quota.capturedSource ?? null,
     capturedAt: quota.capturedAt ?? null,

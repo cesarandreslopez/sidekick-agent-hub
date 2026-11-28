@@ -114,6 +114,7 @@ const {
   mockResolveGeminiQuota,
   mockResolveAntigravityQuota,
   mockHasGeminiOauthCredentials,
+  mockIsAntigravityCliAvailable,
   mockIsAntigravityStatuslineConfigured,
   mockResolveProvider,
   mockFetchPeakHoursStatus,
@@ -126,6 +127,7 @@ const {
   mockResolveGeminiQuota: vi.fn(),
   mockResolveAntigravityQuota: vi.fn(),
   mockHasGeminiOauthCredentials: vi.fn(() => false),
+  mockIsAntigravityCliAvailable: vi.fn(() => false),
   mockIsAntigravityStatuslineConfigured: vi.fn(() => false),
   mockResolveProvider: vi.fn(),
   mockFetchPeakHoursStatus: vi.fn(),
@@ -182,6 +184,7 @@ vi.mock('sidekick-shared', async () => ({
   resolveActiveClaudeAccount: () => ({ source: 'none' }),
   resolveActiveGeminiAccount: () => ({ source: 'none' }),
   hasGeminiOauthCredentials: () => mockHasGeminiOauthCredentials(),
+  isAntigravityCliAvailable: () => mockIsAntigravityCliAvailable(),
   isAntigravityStatuslineConfigured: () => mockIsAntigravityStatuslineConfigured(),
   ANTIGRAVITY_STATUSLINE_SETUP_HINT:
     'No Antigravity quota sample recorded yet. Add `"statusLine": { "type": "command", "command": "sidekick statusline", "stack_with_default": true }` to ~/.gemini/antigravity-cli/settings.json.',
@@ -367,6 +370,7 @@ describe('quotaAction', () => {
       stale: false,
     });
     mockHasGeminiOauthCredentials.mockReset().mockReturnValue(false);
+    mockIsAntigravityCliAvailable.mockReset().mockReturnValue(false);
     mockIsAntigravityStatuslineConfigured.mockReset().mockReturnValue(false);
     mockResolveProvider.mockReset();
     mockFetchPeakHoursStatus.mockReset();

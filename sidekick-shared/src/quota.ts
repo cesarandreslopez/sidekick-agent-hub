@@ -239,17 +239,21 @@ function usableWindowMs(windowMs: number | undefined): number | undefined {
     : undefined;
 }
 
+const MIN_VALID_RESET_MS = 946_684_800_000; // 2000-01-01T00:00:00.000Z — ignores Unix epoch 0 sentinels
+
 /**
  * True when every window of a sample that has a known reset time has already
  * reset by `nowMs`. Such a sample says nothing about current usage — showing
  * it as live would print old percentages with "resets now". Samples without
- * any reset time are never considered expired.
+ * any valid reset time are never considered expired.
  */
 export function quotaSampleExpired(quota: QuotaState, nowMs: number = Date.now()): boolean {
-  const resets = [quota.fiveHour, quota.sevenDay]
-    .filter((window) => !window.absent && window.resetsAt)
+  const resets = [
+    ...[quota.fiveHour, quota.sevenDay].filter((window) => !window.absent && window.resetsAt),
+    ...(quota.limits ?? []).filter((row) => Boolean(row.resetsAt)),
+  ]
     .map((window) => Date.parse(window.resetsAt))
-    .filter((ms) => Number.isFinite(ms));
+    .filter((ms) => Number.isFinite(ms) && ms > MIN_VALID_RESET_MS);
   return resets.length > 0 && resets.every((ms) => ms <= nowMs);
 }
 

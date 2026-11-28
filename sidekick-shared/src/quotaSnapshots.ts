@@ -131,13 +131,15 @@ function shouldKeepExistingSnapshot(existing: QuotaState, next: QuotaState): boo
   const nextUtilization = next.fiveHour.utilization + next.sevenDay.utilization;
   if (existingUtilization !== nextUtilization) return existingUtilization > nextUtilization;
 
-  return snapshotTimeMs(existing) > snapshotTimeMs(next);
+  // Keep existing on an exact timestamp tie so a stripped history re-write
+  // (from appendQuotaHistorySample) does not clobber richer metadata written 1ms earlier.
+  return snapshotTimeMs(existing) >= snapshotTimeMs(next);
 }
 
 /**
  * Status-line and history samples only know the two headline windows. Keep
- * the plan label, extra usage, and still-running extra meters (e.g. a Fable
- * weekly cap) an earlier API sample recorded, so a fresh status-line write
+ * the plan label, window labels, extra usage, and still-running extra meters
+ * (e.g. a Fable weekly cap) an earlier sample recorded, so a narrower write
  * does not erase them from every snapshot reader.
  */
 function carryApiOnlyFields(existing: QuotaState, next: QuotaState): QuotaState {
@@ -147,6 +149,18 @@ function carryApiOnlyFields(existing: QuotaState, next: QuotaState): QuotaState 
   }
   if (merged.planType === undefined && existing.planType !== undefined) {
     merged.planType = existing.planType;
+  }
+  if (merged.fiveHourLabel === undefined && existing.fiveHourLabel !== undefined) {
+    merged.fiveHourLabel = existing.fiveHourLabel;
+  }
+  if (merged.sevenDayLabel === undefined && existing.sevenDayLabel !== undefined) {
+    merged.sevenDayLabel = existing.sevenDayLabel;
+  }
+  if (merged.fiveHour.windowMs === undefined && existing.fiveHour.windowMs !== undefined) {
+    merged.fiveHour = { ...merged.fiveHour, windowMs: existing.fiveHour.windowMs };
+  }
+  if (merged.sevenDay.windowMs === undefined && existing.sevenDay.windowMs !== undefined) {
+    merged.sevenDay = { ...merged.sevenDay, windowMs: existing.sevenDay.windowMs };
   }
   if (merged.extraUsage === undefined && existing.extraUsage !== undefined) {
     merged.extraUsage = existing.extraUsage;

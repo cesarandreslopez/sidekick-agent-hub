@@ -1196,6 +1196,9 @@ export function startLegacyDashboard(dashboardInit: DashboardInit, helpers: Lega
                 ? 'Pro (24h)'
                 : '5-Hour');
         }
+        if (card5hEl && label5hEl?.textContent) {
+          card5hEl.title = `${label5hEl.textContent} quota utilization`;
+        }
         if (label7dEl) {
           label7dEl.textContent =
             quota?.sevenDayLabel ||
@@ -1206,6 +1209,9 @@ export function startLegacyDashboard(dashboardInit: DashboardInit, helpers: Lega
                 : effectiveProvider === 'antigravity'
                   ? 'Weekly'
                   : '7-Day');
+        }
+        if (card7dEl && label7dEl?.textContent) {
+          card7dEl.title = `${label7dEl.textContent} quota utilization`;
         }
 
         if (!quota) {

@@ -68,6 +68,16 @@ export function describeQuotaFailure(
           isRetryable: false,
         };
       }
+      if (isAntigravity) {
+        return {
+          severity: 'error',
+          title: 'Antigravity sign-in required',
+          message: quota.error ?? 'Antigravity CLI is not signed in.',
+          detail: 'Run `agy` and sign in with Google, then retry quota refresh.',
+          alertKey: 'antigravity:auth',
+          isRetryable: false,
+        };
+      }
       if (isZai) {
         return {
           severity: 'error',
