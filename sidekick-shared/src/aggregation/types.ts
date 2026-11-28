@@ -87,7 +87,7 @@ export interface EventAggregatorOptions {
     reasoningTokens?: number;
   }) => number;
   /** Provider ID for timeline events. */
-  providerId?: 'claude-code' | 'opencode' | 'codex';
+  providerId?: 'claude-code' | 'opencode' | 'codex' | 'gemini' | 'antigravity';
   /** Read a plan file from disk (fallback when Edit tool is used instead of Write). */
   readPlanFile?: (path: string) => string | null;
 }

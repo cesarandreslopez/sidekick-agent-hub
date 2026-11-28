@@ -145,6 +145,8 @@ const PROVIDER_DISPLAY_NAMES: Record<ProviderId, string> = {
   'claude-code': 'Claude Code',
   opencode: 'OpenCode',
   codex: 'Codex CLI',
+  gemini: 'Gemini CLI',
+  antigravity: 'Antigravity',
 };
 
 export function isClaudeCodeSessionProvider(providerId: ProviderId): boolean {

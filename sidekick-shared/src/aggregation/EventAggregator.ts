@@ -2594,7 +2594,7 @@ export class EventAggregator {
         phase?: string;
         complexity?: string;
       }>;
-      source: 'claude-code' | 'opencode' | 'codex';
+      source: 'claude-code' | 'opencode' | 'codex' | 'gemini' | 'antigravity';
       rawMarkdown?: string;
     },
     now: Date,

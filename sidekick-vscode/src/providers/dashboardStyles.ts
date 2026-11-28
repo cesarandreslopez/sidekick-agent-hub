@@ -1137,6 +1137,36 @@ export const DASHBOARD_STYLES = `
       display: block;
     }
 
+    .quota-provider-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin: 4px 0 6px;
+    }
+
+    .quota-provider-tab {
+      font-size: 10px;
+      line-height: 1.2;
+      padding: 2px 7px;
+      border-radius: 10px;
+      border: 1px solid var(--vscode-input-border, var(--vscode-panel-border));
+      background: transparent;
+      color: var(--vscode-descriptionForeground);
+      cursor: pointer;
+    }
+
+    .quota-provider-tab:hover {
+      color: var(--vscode-foreground);
+      border-color: var(--vscode-focusBorder);
+    }
+
+    .quota-provider-tab.active {
+      background: var(--vscode-badge-background);
+      color: var(--vscode-badge-foreground);
+      border-color: transparent;
+      font-weight: 600;
+    }
+
     .quota-history-section {
       margin-top: 8px;
       padding: 10px 12px;

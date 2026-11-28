@@ -112,7 +112,7 @@ export interface QuotaState {
   /** Projected 7-day utilization at reset time (percentage) */
   projectedSevenDay?: number;
   /** Provider that produced this quota sample */
-  providerId?: 'claude-code' | 'codex' | 'zai';
+  providerId?: 'claude-code' | 'codex' | 'zai' | 'gemini' | 'antigravity';
   /** Source of the sample */
   source?: 'api' | 'session' | 'cache' | 'statusline';
   /** Milliseconds between `capturedAt` and the read, when read from a snapshot. */
@@ -174,6 +174,8 @@ export interface QuotaHistoryPayload {
   providers: {
     claude?: { cells: QuotaHistoryDailyCell[] };
     codex?: { cells: QuotaHistoryDailyCell[] };
+    gemini?: { cells: QuotaHistoryDailyCell[] };
+    antigravity?: { cells: QuotaHistoryDailyCell[] };
     zai?: { cells: QuotaHistoryDailyCell[] };
   };
   /** ISO timestamp when the payload was generated. */
@@ -227,7 +229,7 @@ export type DashboardMessage =
   | { type: 'sessionEnd' }
   | {
       type: 'updateSessionProvider';
-      providerId: 'claude-code' | 'opencode' | 'codex';
+      providerId: 'claude-code' | 'opencode' | 'codex' | 'gemini' | 'antigravity';
       displayName: string;
     }
   | {
@@ -238,6 +240,15 @@ export type DashboardMessage =
       customPathDisplay?: string | null;
     }
   | { type: 'updateQuota'; quota: QuotaState; quotaFailure?: QuotaFailureDisplay }
+  | {
+      type: 'updateQuotaMap';
+      quotas: Partial<
+        Record<
+          'claude-code' | 'codex' | 'zai' | 'gemini' | 'antigravity',
+          { quota: QuotaState; quotaFailure?: QuotaFailureDisplay }
+        >
+      >;
+    }
   | { type: 'updateQuotaHistory'; payload: QuotaHistoryPayload }
   | {
       type: 'updateBillingBlock';

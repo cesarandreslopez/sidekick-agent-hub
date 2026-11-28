@@ -6,6 +6,7 @@ import {
 } from './accounts';
 import { switchAccountAsync as defaultSwitchAccount } from './accountManager';
 import { getActiveCodexAccount, listCodexAccounts } from './codexProfiles';
+import { getActiveGeminiAccount, listGeminiAccounts } from './geminiProfiles';
 import { readQuotaSnapshot } from './quotaSnapshots';
 import type { AccountProviderId, SavedAccountProfile } from './accountRegistry';
 import type { ProviderQuotaMap, ProviderQuotaState } from './providerQuota';
@@ -54,6 +55,8 @@ export interface AutoSwitchControllerOptions {
   getActiveClaudeAccount?: () => AccountEntry | null;
   getCodexAccounts?: () => SavedAccountProfile[];
   getActiveCodexAccount?: () => SavedAccountProfile | null;
+  getGeminiAccounts?: () => SavedAccountProfile[];
+  getActiveGeminiAccount?: () => SavedAccountProfile | null;
   readSnapshot?: (providerId: AccountProviderId, accountId: string) => QuotaState | null;
   switchAccount?: (
     providerId: AccountProviderId,
@@ -124,8 +127,10 @@ export function decideAutoSwitch(
   return { switchTo: best.accountId };
 }
 
-function runtimeStateToProvider(provider: 'claude' | 'codex'): AccountProviderId {
-  return provider === 'claude' ? 'claude-code' : 'codex';
+function runtimeStateToProvider(provider: 'claude' | 'codex' | 'gemini'): AccountProviderId {
+  if (provider === 'claude') return 'claude-code';
+  if (provider === 'gemini') return 'gemini';
+  return 'codex';
 }
 
 function accountIdFor(
@@ -143,6 +148,8 @@ export class AutoSwitchController implements Disposable {
   private readonly getActiveClaudeAccount: () => AccountEntry | null;
   private readonly getCodexAccounts: () => SavedAccountProfile[];
   private readonly getActiveCodexAccount: () => SavedAccountProfile | null;
+  private readonly getGeminiAccounts: () => SavedAccountProfile[];
+  private readonly getActiveGeminiAccount: () => SavedAccountProfile | null;
   private readonly readSnapshot: (
     providerId: AccountProviderId,
     accountId: string,
@@ -168,6 +175,8 @@ export class AutoSwitchController implements Disposable {
     this.getActiveClaudeAccount = options.getActiveClaudeAccount ?? getActiveAccount;
     this.getCodexAccounts = options.getCodexAccounts ?? listCodexAccounts;
     this.getActiveCodexAccount = options.getActiveCodexAccount ?? getActiveCodexAccount;
+    this.getGeminiAccounts = options.getGeminiAccounts ?? listGeminiAccounts;
+    this.getActiveGeminiAccount = options.getActiveGeminiAccount ?? getActiveGeminiAccount;
     this.readSnapshot = options.readSnapshot ?? readQuotaSnapshot;
     this.switchAccount = options.switchAccount ?? defaultSwitchAccount;
     this.onTransition = options.onTransition;
@@ -211,10 +220,15 @@ export class AutoSwitchController implements Disposable {
         this.log?.('[AutoSwitch] Update failed for codex.', error),
       );
     }
+    if (state.gemini) {
+      this.handleProviderUpdate('gemini', state.gemini).catch((error) =>
+        this.log?.('[AutoSwitch] Update failed for gemini.', error),
+      );
+    }
   }
 
   private async handleProviderUpdate(
-    runtimeProvider: 'claude' | 'codex',
+    runtimeProvider: 'claude' | 'codex' | 'gemini',
     activeQuota: ProviderQuotaState,
   ): Promise<void> {
     const providerId = runtimeStateToProvider(runtimeProvider);
@@ -222,7 +236,11 @@ export class AutoSwitchController implements Disposable {
     // indeterminate, so skip the whole update until it settles.
     if (this.switchInFlight.has(providerId)) return;
     const activeAccount =
-      providerId === 'claude-code' ? this.getActiveClaudeAccount() : this.getActiveCodexAccount();
+      providerId === 'claude-code'
+        ? this.getActiveClaudeAccount()
+        : providerId === 'gemini'
+          ? this.getActiveGeminiAccount()
+          : this.getActiveCodexAccount();
     if (!activeAccount) return;
 
     const activeAccountId = accountIdFor(providerId, activeAccount);
@@ -231,7 +249,11 @@ export class AutoSwitchController implements Disposable {
     }
 
     const accounts =
-      providerId === 'claude-code' ? this.getClaudeAccounts() : this.getCodexAccounts();
+      providerId === 'claude-code'
+        ? this.getClaudeAccounts()
+        : providerId === 'gemini'
+          ? this.getGeminiAccounts()
+          : this.getCodexAccounts();
     if (accounts.length <= 1) return;
 
     const candidates: AutoSwitchCandidate[] = accounts.map((account) => {

@@ -107,7 +107,7 @@ export class AccountTreeProvider
     if (!element) {
       const views = this.accountService.listAccountsWithHealth();
       const groups: ProviderGroupItem[] = [];
-      for (const providerId of ['claude-code', 'codex'] as const) {
+      for (const providerId of ['claude-code', 'codex', 'gemini'] as const) {
         const accounts = views.filter((view) => view.providerId === providerId);
         if (accounts.length > 0) groups.push({ kind: 'group', providerId, accounts });
       }

@@ -21,6 +21,12 @@ import {
   withCodexAuthSwapLock,
 } from './codexProfiles';
 import { getSystemCodexHome } from './codexPaths';
+import { getSystemGeminiHome } from './geminiPaths';
+import {
+  cleanupAbandonedGeminiLogins,
+  syncGeminiLiveStateUnlocked,
+  withGeminiAuthSwapLock,
+} from './geminiProfiles';
 import {
   inspectRunningAccountConsumers,
   inspectRunningAccountConsumersSync,
@@ -58,6 +64,7 @@ interface ProviderFingerprintState {
 const fingerprints: Record<AccountProviderId, ProviderFingerprintState> = {
   'claude-code': {},
   codex: {},
+  gemini: {},
 };
 let syncInProgress = false;
 
@@ -91,6 +98,20 @@ function codexFingerprint(): string {
   ].join('|');
 }
 
+function geminiFingerprint(): string {
+  const home = getSystemGeminiHome();
+  return [
+    statStamp(path.join(home, 'oauth_creds.json')),
+    statStamp(path.join(home, 'google_accounts.json')),
+  ].join('|');
+}
+
+function providerFingerprint(provider: AccountProviderId): string {
+  if (provider === 'codex') return codexFingerprint();
+  if (provider === 'gemini') return geminiFingerprint();
+  return claudeFingerprint();
+}
+
 function sourceForReason(reason: SyncReason): AccountHealthSource {
   return reason === 'pre-switch' ? 'switch' : 'live-sync';
 }
@@ -121,7 +142,7 @@ function syncProvider(
   >,
   scan?: AccountConsumerScan,
 ): ProviderSyncReport {
-  const fingerprint = provider === 'codex' ? codexFingerprint() : claudeFingerprint();
+  const fingerprint = providerFingerprint(provider);
   if (!shouldSync(provider, fingerprint, options)) {
     return { ...emptyProviderSyncReport(), skipped: 'unchanged' };
   }
@@ -132,14 +153,18 @@ function syncProvider(
     report =
       provider === 'codex'
         ? withCodexAuthSwapLock(() => syncCodexLiveStateUnlocked(source, { scan }))
-        : withClaudeAuthSwapLock(() => syncClaudeLiveStateUnlocked(source));
+        : provider === 'gemini'
+          ? withGeminiAuthSwapLock(() =>
+              syncGeminiLiveStateUnlocked({ source: source === 'switch' ? 'switch' : 'live-sync' }),
+            )
+          : withClaudeAuthSwapLock(() => syncClaudeLiveStateUnlocked(source));
   } catch (err) {
     return { warnings: [`Could not acquire the ${provider} account-switch lock: ${err}`] };
   }
   fingerprints[provider] = {
     // Re-fingerprint after the sync: folding rewrites nothing in the live home,
     // but registering touches accounts.json, which is also watched.
-    fingerprint: provider === 'codex' ? codexFingerprint() : claudeFingerprint(),
+    fingerprint: providerFingerprint(provider),
     lastFoldAt: options.now,
   };
   return report;
@@ -161,16 +186,18 @@ function syncLiveAccountStateCore(
     keychainFoldIntervalMs: options.keychainFoldIntervalMs ?? DEFAULT_KEYCHAIN_FOLD_INTERVAL_MS,
     now,
   };
-  const providers = options.providers ?? ['claude-code', 'codex'];
+  const providers = options.providers ?? ['claude-code', 'codex', 'gemini'];
   const report: SyncReport = {
     claude: { ...emptyProviderSyncReport(), skipped: 'not-requested' },
     codex: { ...emptyProviderSyncReport(), skipped: 'not-requested' },
+    gemini: { ...emptyProviderSyncReport(), skipped: 'not-requested' },
     ranAt: now,
     reason,
   };
   if (syncInProgress) {
     report.claude.skipped = 'in-progress';
     report.codex.skipped = 'in-progress';
+    if (report.gemini) report.gemini.skipped = 'in-progress';
     return report;
   }
   syncInProgress = true;
@@ -178,6 +205,7 @@ function syncLiveAccountStateCore(
     if (providers.includes('claude-code'))
       report.claude = syncProvider('claude-code', reason, resolved);
     if (providers.includes('codex')) report.codex = syncProvider('codex', reason, resolved, scan);
+    if (providers.includes('gemini')) report.gemini = syncProvider('gemini', reason, resolved);
   } finally {
     syncInProgress = false;
   }
@@ -203,6 +231,7 @@ export async function syncLiveAccountState(
 export function _resetSyncFingerprints(): void {
   fingerprints['claude-code'] = {};
   fingerprints.codex = {};
+  fingerprints.gemini = {};
 }
 
 export interface CleanupAbandonedLoginsResult {
@@ -210,11 +239,12 @@ export interface CleanupAbandonedLoginsResult {
   codex: string[];
 }
 
-/** Remove isolated login homes that never authenticated (both providers). */
+/** Remove isolated login homes that never authenticated (all providers). */
 export function cleanupAbandonedLogins(
   olderThanMs: number = 6 * 60 * 60 * 1000,
   now: number = Date.now(),
 ): CleanupAbandonedLoginsResult {
+  cleanupAbandonedGeminiLogins(now);
   return {
     claude: cleanupAbandonedClaudeLogins(olderThanMs, now),
     codex: cleanupAbandonedCodexLogins(olderThanMs, now),
@@ -225,6 +255,7 @@ export async function cleanupAbandonedLoginsAsync(
   olderThanMs = 24 * 60 * 60 * 1000,
   now = Date.now(),
 ): Promise<CleanupAbandonedLoginsResult> {
+  cleanupAbandonedGeminiLogins(now);
   return {
     claude: cleanupAbandonedClaudeLogins(olderThanMs, now),
     codex: await cleanupAbandonedCodexLoginsAsync(olderThanMs, now),

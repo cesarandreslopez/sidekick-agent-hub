@@ -209,7 +209,11 @@ describe('accountManager', { timeout: 30_000 }, () => {
     });
 
     const registry = readSavedAccountRegistry();
-    expect(registry?.activeByProvider).toEqual({ 'claude-code': null, codex: null });
+    expect(registry?.activeByProvider).toEqual({
+      'claude-code': null,
+      codex: null,
+      gemini: null,
+    });
     const accounts = listAllAccounts();
     expect(listAllAccountsResultSchema.parse(accounts)).toEqual(accounts);
     expect(accounts.claude).toHaveLength(1);

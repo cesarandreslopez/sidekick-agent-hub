@@ -1,6 +1,6 @@
 # Sidekick CLI
 
-**See what your AI coding agents are doing, and what they cost**, in your terminal. Live monitoring for Claude Code, Codex and OpenCode sessions, with no VS Code required.
+**See what your AI coding agents are doing, and what they cost**, in your terminal. Live monitoring for Claude Code, Codex, Gemini CLI, Antigravity and OpenCode sessions, with no VS Code required.
 
 ![The Sidekick terminal dashboard following a live session: tokens and context, quota and the billing block, the activity map and its insights, and the accounts overlay](https://raw.githubusercontent.com/cesarandreslopez/sidekick-agent-hub/main/assets/demo/v1/cli-dashboard.gif)
 
@@ -10,7 +10,7 @@ Coding agents work out of sight. Tokens burn in the background, the context wind
 - **What it costs**: tokens, cost, context fill, plan quota and five-hour billing blocks (`sidekick quota`, `sidekick daily`, `sidekick blocks`).
 - **What to keep**: tasks, decisions and knowledge notes that carry across sessions (`sidekick tasks`, `sidekick decisions`, `sidekick notes`), and the handoff the VS Code extension writes when a session ends (`sidekick handoff`).
 
-Monitoring needs no proxy and no wrapper: keep running `claude`, `codex` or `opencode` as you do today. The CLI reads and writes the same store as the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=CesarAndresLopez.sidekick-for-max) (`~/.config/sidekick/`, `%APPDATA%\sidekick\` on Windows), and `sidekick mcp` lets the running agent query the same facts.
+Monitoring needs no proxy and no wrapper: keep running `claude`, `codex`, `gemini`, `agy`, or `opencode` as you do today. The CLI reads and writes the same store as the [VS Code extension](https://marketplace.visualstudio.com/items?itemName=CesarAndresLopez.sidekick-for-max) (`~/.config/sidekick/`, `%APPDATA%\sidekick\` on Windows), and `sidekick mcp` lets the running agent query the same facts.
 
 ## Installation
 
@@ -56,14 +56,14 @@ sidekick tasks add|tasks done|note add|decision add [args]
 
 Most commands run one-shot queries and print to stdout; `dashboard` and `map --follow` open full-screen TUIs, `accounts` and `extract -i` open interactive pickers, and `mcp` serves stdio until closed. Every command lists the global flags below in its `--help`; `statusline` ignores `--json`, `--project` and `--provider`.
 
-| Flag                   | Description                                                                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `--json`               | Machine-readable JSON output (commands that support it)                                                      |
-| `--project <path>`     | Override project path (default: current working directory)                                                   |
-| `--provider <id>`      | Session provider: `claude-code`, `opencode`, `codex`, or `auto` (default)                                    |
-| `--no-color`           | Disable colored output (also honors `NO_COLOR`)                                                              |
-| `--offline`            | Price from the cached catalog only (also `SIDEKICK_OFFLINE=1`)                                               |
-| `--output-file <path>` | Write a command's stdout to a file, without colour codes (ignored by `dashboard`, `mcp`, and `map --follow`) |
+| Flag                   | Description                                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `--json`               | Machine-readable JSON output (commands that support it)                                                                   |
+| `--project <path>`     | Override project path (default: current working directory)                                                                |
+| `--provider <id>`      | Session provider: `claude-code`, `opencode`, `codex`, `gemini` (`gemini-cli`), `antigravity` (`agy`), or `auto` (default) |
+| `--no-color`           | Disable colored output (also honors `NO_COLOR`)                                                                           |
+| `--offline`            | Price from the cached catalog only (also `SIDEKICK_OFFLINE=1`)                                                            |
+| `--output-file <path>` | Write a command's stdout to a file, without colour codes (ignored by `dashboard`, `mcp`, and `map --follow`)              |
 
 Per-command: `--session <id>` targets a specific session by ID (`dashboard`, `dump`, `report`, `map`, `handoff open`); `dashboard` and `map --follow` start pinned to it. `--replay` replays existing events from the beginning before streaming live (`dashboard` only).
 
@@ -74,7 +74,12 @@ sidekick today
 sidekick statusline
 ```
 
-`sidekick today` prints a cache-only daily brief: yesterday's sessions/tokens/cost, open tasks, the newest decision, the latest handoff, a quota summary, and the scheduled peak-hours window. `sidekick statusline` renders the same account/quota/burn summary as a single line with no account bootstrap, pricing hydration, or quota network access, so it is fast enough to run on every agent prompt (add `"statusLine": { "type": "command", "command": "sidekick statusline" }` to `~/.claude/settings.json`, or run **Sidekick: Install Statusline** in VS Code; `sidekick statusline --help` prints the snippet). When Claude Code runs it as the status line it pipes a JSON document on stdin: Sidekick appends context usage, session cost, and prompt-cache hit rate, and persists the official limits (seven-day, plus five-hour on plans that have one) so every other command sees authoritative quota without a network call. Cached quota older than five minutes shows its age. Global flags `--project`, `--provider`, and `--json` apply to `today`; `statusline` has no options of its own (`SIDEKICK_STATUSLINE_STDIN=0` ignores stdin).
+`sidekick today` prints a cache-only daily brief: yesterday's sessions/tokens/cost, open tasks, the newest decision, the latest handoff, a quota summary, and the scheduled peak-hours window. `sidekick statusline` renders the same account/quota/burn summary as a single line with no account bootstrap, pricing hydration, or quota network access, so it is fast enough to run on every agent prompt:
+
+- **Claude Code**: add `"statusLine": { "type": "command", "command": "sidekick statusline" }` to `~/.claude/settings.json` (or run **Sidekick: Install Statusline** in VS Code).
+- **Antigravity (`agy`)**: add `"statusLine": { "command": "sidekick statusline" }` to `~/.gemini/antigravity-cli/settings.json`.
+
+`sidekick statusline --help` prints both snippets. When Claude Code or Antigravity runs it as the status line it pipes a JSON document on stdin: Sidekick auto-detects the product, appends context usage and session stats, and persists the official limits/quota buckets (and Antigravity conversation workspaces) so every other command sees authoritative quota without a network call. Cached quota older than five minutes shows its age. Global flags `--project`, `--provider`, and `--json` apply to `today`; `statusline` has no options of its own (`SIDEKICK_STATUSLINE_STDIN=0` ignores stdin).
 
 ## Doctor
 
@@ -341,6 +346,8 @@ Provider-aware quota and rate-limit display. The command auto-detects the active
 
 - **Claude Code**: Shows Claude subscription quota (Pro, Max, or Ultra), titled with the plan — the 5-hour window when the plan has one (Ultra shows `Session  no 5-hour limit on Ultra` instead), the 7-day window, any extra meters the usage endpoint reports (such as `7-Day (Fable)`), and usage credits as two rows (`Usage credits` for the prepaid balance, `Spend limit` for the monthly cap on spending it), with color-coded progress bars, projections, and reset countdowns. Plans with a 5-hour limit also get a peak-hours summary line.
 - **Codex**: Fetches the Codex usage API on every command — the windows the plan reports, named by length (`5-Hour`, `Weekly`), with progress bars, projected end-of-window utilization, and reset countdowns. The output also lists available **reset credits** and each credit's expiration. Session logs and cached samples are fallbacks if the API fails.
+- **Gemini CLI (`--provider gemini` / `gemini-cli`)**: Queries Google Cloud Code Assist (`loadCodeAssist` + `retrieveUserQuota`) using OAuth credentials from `~/.gemini/oauth_creds.json` (honouring `GEMINI_CLI_HOME`), displaying `Pro (24h)` and `Flash (24h)` headline bars, per-model buckets, and the detected plan tier (`Free`, `Gemini Code Assist Standard`, `Gemini Code Assist Enterprise`). Expired tokens refresh automatically when OAuth client credentials are available; otherwise cached snapshots are shown.
+- **Antigravity (`--provider antigravity` / `agy`)**: Zero-network lookup from official snapshots recorded by `sidekick statusline` when configured in `~/.gemini/antigravity-cli/settings.json`.
 - **OpenCode / z.ai**: OpenCode has no native rate-limit data, but when z.ai Coding Plan credentials are available, `sidekick quota --provider opencode` can auto-route to authoritative z.ai quota (5-Hour / Weekly, with projected end-of-window utilization). Use `--provider zai` to request it explicitly. z.ai quota is read from z.ai's quota API using OpenCode's stored token, with fallback support for `ANTHROPIC_BASE_URL` and `ANTHROPIC_AUTH_TOKEN`.
 
 Every provider renders in the same aligned table — a `now` column (current utilization), a `projected` column (estimated end-of-window utilization, or `—` when it can't be computed), and a `resets` countdown:
@@ -376,7 +383,7 @@ Use `--json` for machine-readable output; it includes `resolution`, `source`, `c
 
 `sidekick quota` shows the currently logged-in account email above the quota bars — resolved live from the provider's auth, so it stays correct even after a native `claude login` / `codex login`.
 
-Use `sidekick quota --all` to show Claude and Codex quota together in a single run, plus z.ai when API quota is available or z.ai traffic is active. Each provider degrades independently — if one provider's quota can't be fetched, its error is shown inline and the others still render (the command never aborts on a single provider's failure). The combined view uses the same policy as the single-provider view; live values can change between calls. `--all --json` emits a provider-keyed payload for dashboards and automation.
+Use `sidekick quota --all` to show Claude and Codex quota together in a single run, plus Gemini CLI (when credentials or a snapshot exist), Antigravity (when a snapshot exists or Antigravity is installed), and z.ai (when API quota is available or z.ai traffic is active). Each provider degrades independently — if one provider's quota can't be fetched, its error is shown inline and the others still render (the command never aborts on a single provider's failure). The combined view uses the same policy as the single-provider view; live values can change between calls. `--all --json` emits a provider-keyed payload for dashboards and automation.
 
 ### Quota History
 
@@ -394,7 +401,7 @@ Mon ··▒▒▓█▒░· ·░░·· ·▒▓
 Peak 92%  ·  Avg 38%  ·  Samples 612
 ```
 
-Flags: `--weeks <n>` (1-26, default 13), `--provider claude|codex|zai` (`claude-code` and `z.ai` are accepted aliases; default all available, stacked), `--workspace <path>` (default: the global `--project`, else `cwd`), `--window 5h|7d|max` (default `5h`, or `7d` when the latest Claude sample has no 5-hour window; the header says so), `--csv`. `--json` emits a `{ workspaceId, weeks, window, providers, generatedAt }` payload — the same shape consumed by the VS Code dashboard's Quota History panel. Cells are local calendar days.
+Flags: `--weeks <n>` (1-26, default 13), `--provider claude|codex|gemini|antigravity|zai` (`claude-code`, `gemini-cli`, `agy`, and `z.ai` are accepted aliases; default all available, stacked), `--workspace <path>` (default: the global `--project`, else `cwd`), `--window 5h|7d|max` (default `5h`, or `7d` when the latest Claude sample has no 5-hour window; the header says so), `--csv`. `--json` emits a `{ workspaceId, weeks, window, providers, generatedAt }` payload — the same shape consumed by the VS Code dashboard's Quota History panel. Cells are local calendar days.
 
 History is stored at `~/.config/sidekick/quota-history/<workspaceId>/<provider>.jsonl` (mode `0600`, 60-second debounce, 91-day retention). The workspace id is `sha256(realpath)[0..16]`, so the same folder yields the same store whether sampled from the CLI or VS Code.
 
@@ -406,7 +413,7 @@ History is stored at `~/.config/sidekick/quota-history/<workspaceId>/<provider>.
 sidekick accounts [command]
 ```
 
-Keep several Claude Code and Codex logins on one machine and switch between them without `/logout` cycles. Sidekick registers the login you are already using automatically (labelled with its email), verifies every switch by reading the live credential store back, warns about running Claude apps that still hold the previous login, refuses a Codex switch while Codex sessions run, keeps exactly one usable copy of every login (the rest are private backups neither CLI reads), and flags expiring credentials before they fail. Account data is stored in `~/.config/sidekick/accounts/` with strict file permissions and atomic writes with rollback on failure. See the [Account Switcher](https://cesarandreslopez.github.io/sidekick-agent-hub/features/account-switcher/) guide for the per-app reachability table and platform notes.
+Keep several Claude Code, Codex, and Gemini CLI logins on one machine and switch between them without `/logout` cycles. Sidekick registers the login you are already using automatically (labelled with its email), verifies every switch by reading the live credential store back, warns about running Claude apps that still hold the previous login, refuses a Codex switch while Codex sessions run, keeps exactly one usable copy of every login (the rest are private backups neither CLI reads), and flags expiring credentials before they fail. Account data is stored in `~/.config/sidekick/accounts/` with strict file permissions and atomic writes with rollback on failure. Antigravity credentials are OS-keychain-managed and are not switched by Sidekick. See the [Account Switcher](https://cesarandreslopez.github.io/sidekick-agent-hub/features/account-switcher/) guide for the per-app reachability table and platform notes.
 
 | Command                                          | Description                                                                                                                                                                                                                                                                                                              |
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -423,7 +430,7 @@ Keep several Claude Code and Codex logins on one machine and switch between them
 | `accounts config auto-switch <pct\|off>`         | Save an auto-switch quota threshold to `cli-config.json`; nothing reads it yet (VS Code uses its own `sidekick.accounts.autoSwitchThreshold` setting)                                                                                                                                                                    |
 | `accounts config keep-alive <on\|off\|run>`      | Refresh inactive accounts through the official CLIs (the dashboard runs it hourly); `run` executes one pass now                                                                                                                                                                                                          |
 
-`sidekick accounts` and `accounts list` accept `--provider claude-code|codex|all`; the per-account subcommands accept `claude-code|codex`; `config` takes no provider. The global `--json` applies everywhere. A switch prints `✓ verified` once the live store reads back the new credential, one `!` line per running app that still holds the previous login, and the undo command. A switch to an `expired` or `missing` account is refused with a sign-in hint unless you pass `--force`. A Codex switch is refused while Codex CLI, app, or IDE sessions run or keep-alive is refreshing the target account; `--force` overrides neither. For the live account, `shell` and `env` use the normal Claude or Codex home instead of a profile.
+`sidekick accounts` and `accounts list` accept `--provider claude-code|codex|gemini|all`; the per-account subcommands accept `claude-code|codex|gemini` (`gemini-cli` alias supported); `config` takes no provider. The global `--json` applies everywhere. A switch prints `✓ verified` once the live store reads back the new credential, one `!` line per running app that still holds the previous login, and the undo command. A switch to an `expired` or `missing` account is refused with a sign-in hint unless you pass `--force`. A Codex switch is refused while Codex CLI, app, or IDE sessions run or keep-alive is refreshing the target account; `--force` overrides neither. For the live account, `shell` and `env` use the normal Claude, Codex, or Gemini home instead of a profile (`GEMINI_CLI_HOME` for inactive Gemini profiles).
 
 ```bash
 sidekick accounts                          # interactive picker

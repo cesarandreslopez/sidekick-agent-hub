@@ -119,9 +119,11 @@ describe('option factories', () => {
 
   it('quota names its own providers and points at --all', () => {
     expect(quotaProviderChoice('zai')).toBe('zai');
+    expect(quotaProviderChoice('gemini')).toBe('gemini');
+    expect(quotaProviderChoice('antigravity')).toBe('antigravity');
     expect(quotaProviderChoice(undefined)).toBeUndefined();
     expect(() => quotaProviderChoice('claude')).toThrow(
-      /claude-code, opencode, codex, zai, or auto/,
+      /claude-code, opencode, codex, gemini, antigravity, zai, or auto/,
     );
     expect(() => quotaProviderChoice('all')).toThrow('or --all for every provider');
   });

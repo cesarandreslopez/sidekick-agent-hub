@@ -88,6 +88,8 @@ export function renderDashboardHtml(options: DashboardTemplateOptions): string {
             <option value="claude-code">Claude Code</option>
             <option value="opencode">OpenCode</option>
             <option value="codex">Codex CLI</option>
+            <option value="gemini">Gemini CLI</option>
+            <option value="antigravity">Antigravity (agy)</option>
           </select>
         </div>
         <button class="pin-btn" id="pin-session" title="Pin session to prevent auto-switching" aria-pressed="false">Pin</button>
@@ -115,7 +117,7 @@ export function renderDashboardHtml(options: DashboardTemplateOptions): string {
     <div id="content">
       <div class="empty-state">
         <p id="empty-state-title">No active session detected.</p>
-        <p id="empty-state-hint">Start a Claude Code, OpenCode, or Codex session to see real-time analytics here.</p>
+        <p id="empty-state-hint">Start a Claude Code, OpenCode, Codex, Gemini CLI, or Antigravity session to see real-time analytics here.</p>
         <p id="empty-state-location" class="empty-state-location"></p>
         <div class="empty-state-actions">
           <button type="button" id="resume-monitoring" hidden>Resume monitoring</button>
@@ -182,6 +184,7 @@ export function renderDashboardHtml(options: DashboardTemplateOptions): string {
 
         <div class="gauge-row-item quota-item quota-section" id="quota-section" title="Claude subscription usage limits">
           <div class="section-title">Subscription Quota</div>
+          <div class="quota-provider-tabs" id="quota-provider-tabs" role="tablist" aria-label="Quota provider" style="display: none;"></div>
           <div class="section-subtitle" id="quota-meta" style="display: none;"></div>
           <div id="quota-content">
             <div class="quota-grid">

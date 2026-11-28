@@ -4,9 +4,9 @@ This page is the `sidekick-shared` API guide. For the end-user walkthrough (VS C
 `sidekick accounts`, credential health, parallel sessions, platform notes) see
 [Account Switcher](../features/account-switcher.md).
 
-Sidekick account management lets Node hosts acquire, list, and switch Claude Max and Codex CLI accounts through
+Sidekick account management lets Node hosts acquire, list, and switch Claude Max, Codex CLI, and Gemini CLI accounts through
 `sidekick-shared`. The API is designed for desktop apps, VS Code extension hosts, and CLIs that need isolated
-login flows without reimplementing Claude/Codex credential detection.
+login flows without reimplementing provider credential detection. (Antigravity manages credentials via the OS keychain and is not switched by Sidekick.)
 
 Requires `sidekick-shared@^0.25.0`. Every login and switch entry point comes in a sync and an async form
 (`switchAccount`/`switchAccountAsync`, `getAccountLoginStatus`/`getAccountLoginStatusAsync`,
@@ -34,11 +34,12 @@ if (result.warning) showWarning(result.warning);
 `listAllAccounts()` returns Claude entries, Codex profiles, and active account ids keyed by provider:
 
 ```ts
-type AccountProviderId = 'claude-code' | 'codex';
+type AccountProviderId = 'claude-code' | 'codex' | 'gemini';
 
 interface ListAllAccountsResult {
   claude: AccountEntry[];
   codex: SavedAccountProfile[];
+  gemini?: SavedAccountProfile[];
   activeByProvider: Record<AccountProviderId, string | null>;
 }
 ```

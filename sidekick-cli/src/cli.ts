@@ -38,7 +38,13 @@ import {
 } from './options';
 import { detectProvider } from 'sidekick-shared';
 import type { ProviderId, SessionProviderBase } from 'sidekick-shared';
-import { ClaudeCodeProvider, OpenCodeProvider, CodexProvider } from 'sidekick-shared';
+import {
+  AntigravityProvider,
+  ClaudeCodeProvider,
+  CodexProvider,
+  GeminiProvider,
+  OpenCodeProvider,
+} from 'sidekick-shared';
 import { formatCliError } from './cliError';
 import { installClosedPipeHandler } from './closedPipe';
 import { leaveActiveAltScreen } from './dashboard/altScreen';
@@ -151,6 +157,10 @@ export function resolveProvider(opts: { provider?: string }): SessionProviderBas
     case 'codex':
       // Codex compresses older rollouts (`.jsonl.zst`); read them too.
       return new CodexProvider({ includeCompressedRollouts: true });
+    case 'gemini':
+      return new GeminiProvider();
+    case 'antigravity':
+      return new AntigravityProvider();
     case 'claude-code':
     default:
       return new ClaudeCodeProvider();

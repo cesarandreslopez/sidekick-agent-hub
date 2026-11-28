@@ -140,10 +140,11 @@ function formatResetTime(resetsAt: string, now: Date): string | null {
 /** One-line, reset-aware message: `Claude five-hour window at 82% (resets 14:00)`. */
 export function describeQuotaThresholdAlert(
   alert: QuotaThresholdAlert,
-  options: { providerLabel?: string; now?: Date } = {},
+  options: { providerLabel?: string; windowLabel?: string; now?: Date } = {},
 ): string {
   const provider = options.providerLabel ?? 'Claude';
+  const windowName = options.windowLabel ?? WINDOW_LABELS[alert.window];
   const reset = formatResetTime(alert.resetsAt, options.now ?? new Date());
   const suffix = reset ? ` (resets ${reset})` : '';
-  return `${provider} ${WINDOW_LABELS[alert.window]} at ${Math.round(alert.utilization)}%${suffix}`;
+  return `${provider} ${windowName} at ${Math.round(alert.utilization)}%${suffix}`;
 }

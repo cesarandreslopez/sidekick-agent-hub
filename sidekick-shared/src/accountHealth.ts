@@ -42,6 +42,19 @@ import {
   type SavedAccountProfile,
 } from './accountRegistry';
 import { readCodexBackup, readCodexCredentialStore } from './codexCredentialStore';
+import {
+  geminiIdentitiesMatch,
+  geminiRefreshFingerprint,
+  parseGeminiAuthIdentity,
+  parseGeminiGoogleAccounts,
+  parseGeminiOauthCreds,
+} from './geminiAuth';
+import {
+  getGeminiBackupPath,
+  getGeminiProfileDir,
+  getGeminiProfileDotDir,
+  getSystemGeminiHome,
+} from './geminiPaths';
 import { atomicWriteJsonSync } from './writers/atomic';
 
 export type AccountHealthState = 'fresh' | 'expiring' | 'expired' | 'unknown' | 'missing';
@@ -112,7 +125,12 @@ export interface AccountHealthOptions {
 const REFRESH_EXPIRY_WARNING_MS = 3 * 24 * 60 * 60 * 1000;
 
 export function getHealthSidecarPath(provider: AccountProviderId, accountId: string): string {
-  const dir = provider === 'codex' ? getCodexProfileDir(accountId) : getClaudeProfileDir(accountId);
+  const dir =
+    provider === 'codex'
+      ? getCodexProfileDir(accountId)
+      : provider === 'gemini'
+        ? getGeminiProfileDir(accountId)
+        : getClaudeProfileDir(accountId);
   return path.join(dir, 'health.json');
 }
 
@@ -356,6 +374,72 @@ function hasStoredClaudeCredential(accountId: string): boolean {
   );
 }
 
+function isLiveGeminiAccount(profile: SavedAccountProfile): boolean {
+  const liveHome = getSystemGeminiHome();
+  const creds = parseGeminiOauthCreds(readFileOrNull(path.join(liveHome, 'oauth_creds.json')));
+  if (!creds) return false;
+  const accounts = parseGeminiGoogleAccounts(
+    readFileOrNull(path.join(liveHome, 'google_accounts.json')),
+  );
+  const identity = parseGeminiAuthIdentity(creds, accounts);
+  return geminiIdentitiesMatch(
+    { email: profile.email ?? profile.metadata?.email, subject: profile.providerAccountId },
+    identity,
+  );
+}
+
+function probeGeminiStore(
+  accountId: string,
+  now: number,
+  persist = true,
+): AccountHealthSidecar | null {
+  const profile = listSavedAccountProfiles('gemini').find((p) => p.id === accountId);
+  const live = profile !== undefined && isLiveGeminiAccount(profile);
+  const dotDir = live ? getSystemGeminiHome() : getGeminiProfileDotDir(accountId);
+  const raw =
+    readFileOrNull(path.join(dotDir, 'oauth_creds.json')) ??
+    (live ? null : readFileOrNull(getGeminiBackupPath(accountId)));
+  const creds = parseGeminiOauthCreds(raw);
+  if (!creds) return null;
+  const source =
+    readHealthSidecar('gemini', accountId)?.source ?? (live ? 'live-sync' : 'migration');
+  const sidecar: AccountHealthSidecar = {
+    version: 1,
+    capturedAt: now,
+    ...(creds.expiry_date !== undefined ? { accessExpiresAt: creds.expiry_date } : {}),
+    hasRefreshToken: Boolean(creds.refresh_token),
+    authMode: 'oauth',
+    ...(creds.refresh_token ? { refreshFp: geminiRefreshFingerprint(creds.refresh_token) } : {}),
+    source,
+  };
+  if (persist) writeSidecar('gemini', accountId, sidecar);
+  return sidecar;
+}
+
+function stateFromGeminiSidecar(
+  sidecar: AccountHealthSidecar,
+  now: number,
+): { state: AccountHealthState; reason?: string } {
+  if (sidecar.accessExpiresAt !== undefined && sidecar.accessExpiresAt > now) {
+    return { state: 'fresh' };
+  }
+  if (sidecar.hasRefreshToken) {
+    return { state: 'fresh', reason: 'Access token expired; refreshes automatically on next use.' };
+  }
+  if (sidecar.accessExpiresAt !== undefined) {
+    return { state: 'expired', reason: 'Access token expired with no refresh token.' };
+  }
+  return { state: 'unknown', reason: 'The stored Gemini credential carries no expiry.' };
+}
+
+function hasStoredGeminiCredential(accountId: string): boolean {
+  const dotDir = getGeminiProfileDotDir(accountId);
+  return (
+    fs.existsSync(path.join(dotDir, 'oauth_creds.json')) ||
+    fs.existsSync(getGeminiBackupPath(accountId))
+  );
+}
+
 function hasStoredCodexCredential(accountId: string): boolean {
   const home = getCodexProfileHome(accountId);
   return (
@@ -382,19 +466,26 @@ export function getAccountHealth(
   const isLive =
     provider === 'codex'
       ? profile !== undefined && isLiveCodexAccount(profile)
-      : isLiveClaudeAccount(accountId);
+      : provider === 'gemini'
+        ? profile !== undefined && isLiveGeminiAccount(profile)
+        : isLiveClaudeAccount(accountId);
 
   let sidecar: AccountHealthSidecar | null = null;
   if (probe === 'store') {
     sidecar =
       provider === 'codex'
         ? probeCodexStore(accountId, now, options.persist)
-        : probeClaudeStore(accountId, now, options.persist);
+        : provider === 'gemini'
+          ? probeGeminiStore(accountId, now, options.persist)
+          : probeClaudeStore(accountId, now, options.persist);
   }
   sidecar ??= readHealthSidecar(provider, accountId);
   if (!sidecar && provider === 'codex') {
     // Codex sidecars are cheap to derive from the plaintext file.
     sidecar = probeCodexStore(accountId, now, options.persist);
+  }
+  if (!sidecar && provider === 'gemini') {
+    sidecar = probeGeminiStore(accountId, now, options.persist);
   }
   if (!sidecar && probe === 'auto' && hasStoredClaudeCredential(accountId)) {
     // First look at a profile that predates the health model: read its store
@@ -407,7 +498,9 @@ export function getAccountHealth(
     const stored =
       provider === 'codex'
         ? hasStoredCodexCredential(accountId)
-        : hasStoredClaudeCredential(accountId);
+        : provider === 'gemini'
+          ? hasStoredGeminiCredential(accountId)
+          : hasStoredClaudeCredential(accountId);
     return stored
       ? { ...base, state: 'unknown', reason: 'Credential health has not been recorded yet.' }
       : { ...base, state: 'missing', reason: 'No stored credentials; sign in again.' };
@@ -416,7 +509,9 @@ export function getAccountHealth(
   const verdict =
     provider === 'codex'
       ? stateFromCodexSidecar(sidecar, now)
-      : stateFromClaudeSidecar(sidecar, now);
+      : provider === 'gemini'
+        ? stateFromGeminiSidecar(sidecar, now)
+        : stateFromClaudeSidecar(sidecar, now);
   return {
     ...base,
     ...verdict,
@@ -433,7 +528,7 @@ export function listAccountsWithHealth(
   options: AccountHealthOptions = {},
 ): AccountView[] {
   const resolved: AccountHealthOptions = { probe: 'auto', ...options };
-  const providers: AccountProviderId[] = provider ? [provider] : ['claude-code', 'codex'];
+  const providers: AccountProviderId[] = provider ? [provider] : ['claude-code', 'codex', 'gemini'];
   const views: AccountView[] = [];
   for (const providerId of providers) {
     const active = getActiveSavedAccount(providerId);

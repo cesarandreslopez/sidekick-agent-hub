@@ -1,4 +1,5 @@
-import type { AccountProviderId } from './providerIds';
+export const SERVICE_STATUS_PROVIDER_IDS = ['claude-code', 'codex'] as const;
+export type ServiceStatusProviderId = (typeof SERVICE_STATUS_PROVIDER_IDS)[number];
 
 export type ProviderServiceSeverity = 'none' | 'minor' | 'major' | 'critical' | 'maintenance';
 
@@ -27,7 +28,7 @@ export type ProviderServiceStatusFailureReason =
   | 'invalid_response';
 
 interface ProviderServiceObservation {
-  provider: AccountProviderId;
+  provider: ServiceStatusProviderId;
   /** Completion time of this check, independent of the provider's update time. */
   checkedAt: string;
   sourceUrl: string;

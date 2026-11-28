@@ -1,6 +1,6 @@
 # Sidekick Agent Hub
 
-**See what your AI coding agents are doing, and what they cost.** Live monitoring for Claude Code, Codex and OpenCode, in VS Code and the terminal.
+**See what your AI coding agents are doing, and what they cost.** Live monitoring for Claude Code, Codex, Gemini CLI, Antigravity, and OpenCode, in VS Code and the terminal.
 
 ![The Sidekick terminal dashboard following a live agent session](images/demo/v1/cli-dashboard.gif)
 
@@ -12,7 +12,7 @@
 [![npm Downloads](https://img.shields.io/npm/dt/sidekick-agent-hub?label=npm%20Downloads)](https://www.npmjs.com/package/sidekick-agent-hub)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/cesarandreslopez/sidekick-agent-hub/blob/main/LICENSE)
 
-Sidekick reads the session files your agent already writes. There is no proxy and no wrapper: you keep running `claude`, `codex` or `opencode` the way you do now, and Sidekick follows along in the editor sidebar or a second terminal.
+Sidekick reads the session files your agent already writes. There is no proxy and no wrapper: you keep running `claude`, `codex`, `gemini`, `agy`, or `opencode` the way you do now, and Sidekick follows along in the editor sidebar or a second terminal.
 
 ## What Sidekick Does For You
 
@@ -24,7 +24,7 @@ The [Activity Map](features/activity-map.md) draws every tool call as it happens
 
 ### What it costs
 
-Tokens (cache included), estimated cost per model, how full the context window is, and how much of your plan's quota is left: the five-hour and weekly limits for Claude, the rate-limit windows for Codex. The current five-hour billing block shows its burn rate and where it will end up. Daily, weekly and monthly usage reports are computed from the session logs, so they also cover sessions from before you installed Sidekick, as long as the logs are still on disk.
+Tokens (cache included), estimated cost per model, how full the context window is, and how much of your plan's quota is left: five-hour and weekly limits for Claude, rate-limit windows for Codex, 24-hour Pro/Flash buckets for Gemini CLI, and zero-network status-line quota for Antigravity. The current five-hour billing block shows its burn rate and where it will end up. Daily, weekly and monthly usage reports are computed from the session logs, so they also cover sessions from before you installed Sidekick, as long as the logs are still on disk.
 
 ![Session tab: context window and 5-Hour / 7-Day quota gauges](images/demo/v1/vscode-session.png)
 
@@ -36,7 +36,7 @@ When a session ends, what it learned usually goes with it. Sidekick keeps tasks,
 
 ### Also
 
-- **Account switching.** Keep several Claude Code and Codex logins and switch between them without `/logout`, from the VS Code Accounts view or `sidekick accounts`. Every switch is verified and can be undone.
+- **Account switching.** Keep several Claude Code, Codex, and Gemini CLI logins and switch between them without `/logout`, from the VS Code Accounts view or `sidekick accounts`. Every switch is verified and can be undone.
 - **A facts server for your agent.** `sidekick mcp` is a read-only MCP server the agent can query for its own quota, burn rate, context pressure, activity map, tasks, decisions and notes.
 - **AI features, when you want them.** In VS Code, Sidekick can also write commit messages, transform selected code, explain code and errors, review your changes, and complete code on demand. These run through your Claude subscription, the Claude API, OpenCode or Codex CLI.
 
@@ -77,9 +77,9 @@ Available in the VS Code extension and the [CLI dashboard](features/cli.md). The
 
 - **Session Monitor** — tokens (cache included), cost per model, context fill, burn rate, compactions, and the session timeline, live. See [Session Monitor](features/session-monitor.md)
 - **Activity Map** — every tool call pulses out to one of eleven stations (files, shell, network, memory, agents, …) and back, live or replayed: a sidebar view and editor tab in VS Code, and `sidekick map` in the terminal (`--follow` for a live full-screen map, or text, SVG and JSON exports at any moment with `--at`). See [Activity Map](features/activity-map.md)
-- **Quota** — Claude's five-hour and weekly limits, plus extra meters such as a weekly Fable cap; Codex rate-limit windows; z.ai Coding Plan quota for OpenCode. Threshold alerts fire once per reset window, and `sidekick quota` / `sidekick quota history` check it from the shell
+- **Quota** — Claude's five-hour and weekly limits (plus extra meters such as a weekly Fable cap), Codex rate-limit windows, Gemini CLI 24-hour Pro/Flash buckets, Antigravity status-line quota, and z.ai Coding Plan quota for OpenCode — with a cross-provider switcher in VS Code whenever 2+ subscriptions exist. Threshold alerts fire once per reset window, and `sidekick quota` / `sidekick quota history` check it from the shell
 - **Usage Reports & Billing Blocks** — `sidekick daily`, `weekly`, `monthly` and `sessions` compute usage straight from session logs; five-hour billing blocks (`sidekick blocks`, and a card in both dashboards) show the burn rate and end-of-block projections
-- **Account Switcher** — keep several Claude Code and Codex logins and switch between them with a verified, undoable switch: the Accounts view and `Ctrl+K Ctrl+Shift+A` in VS Code, `sidekick accounts` and the `A` overlay in the terminal dashboard. Run two accounts side by side and see credential health before it fails; VS Code can also switch automatically at a quota threshold. See [Account Switcher](features/account-switcher.md) and the [Account Management](providers/account-management.md) API
+- **Account Switcher** — keep several Claude Code, Codex, and Gemini CLI logins and switch between them with a verified, undoable switch: the Accounts view and `Ctrl+K Ctrl+Shift+A` in VS Code, `sidekick accounts` and the `A` overlay in the terminal dashboard. Run multiple accounts side by side and see credential health before it fails; VS Code can also switch automatically at a quota threshold. See [Account Switcher](features/account-switcher.md) and the [Account Management](providers/account-management.md) API
 - **Mind Map** — trace how your agent navigated the codebase, with cycling file and goal-gate indicators
 - **Kanban Board** — track tasks and subagents at a glance, with goal-gate badges on critical tasks
 - **Plans** — the plan your agent is working through, step by step, and the plans of earlier sessions. See [Plans](features/plans.md)

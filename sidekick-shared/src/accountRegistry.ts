@@ -15,7 +15,7 @@ export interface AccountIdentityMetadata {
   email?: string;
   workspaceId?: string;
   planType?: string;
-  authMode?: 'chatgpt' | 'api-key' | 'unknown';
+  authMode?: 'chatgpt' | 'api-key' | 'oauth' | 'unknown';
   /** `live-sync` marks accounts sidekick registered from a login it observed. */
   origin?: AccountProfileOrigin;
 }
@@ -143,6 +143,7 @@ function createEmptyRegistry(): SavedAccountRegistry {
     activeByProvider: {
       'claude-code': null,
       codex: null,
+      gemini: null,
     },
     accounts: [],
   };
@@ -152,12 +153,15 @@ function normalizeRegistry(registry: Partial<SavedAccountRegistry>): SavedAccoun
   const normalized = createEmptyRegistry();
   normalized.activeByProvider['claude-code'] = registry.activeByProvider?.['claude-code'] ?? null;
   normalized.activeByProvider.codex = registry.activeByProvider?.codex ?? null;
+  normalized.activeByProvider.gemini = registry.activeByProvider?.gemini ?? null;
   normalized.accounts = Array.isArray(registry.accounts)
     ? registry.accounts
         .filter(
           (account): account is SavedAccountProfile =>
             !!account &&
-            (account.providerId === 'claude-code' || account.providerId === 'codex') &&
+            (account.providerId === 'claude-code' ||
+              account.providerId === 'codex' ||
+              account.providerId === 'gemini') &&
             typeof account.id === 'string' &&
             typeof account.addedAt === 'string',
         )
@@ -186,6 +190,7 @@ function migrateLegacyRegistry(legacy: LegacyAccountRegistry): SavedAccountRegis
     activeByProvider: {
       'claude-code': legacy.activeAccountUuid,
       codex: null,
+      gemini: null,
     },
     accounts: legacy.accounts.map((account) => ({
       id: account.uuid,

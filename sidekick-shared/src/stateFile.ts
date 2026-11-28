@@ -65,7 +65,7 @@ export interface StateFileQuota {
 }
 
 export interface StateFileAccount {
-  providerId: 'claude-code' | 'codex';
+  providerId: 'claude-code' | 'codex' | 'gemini';
   /** Sidekick registry id used to key quota snapshots and history. */
   id: string | null;
   label: string | null;
@@ -120,6 +120,8 @@ export interface SidekickStateFile {
   quota: {
     claude: StateFileQuota | null;
     codex: StateFileQuota | null;
+    gemini?: StateFileQuota | null;
+    antigravity?: StateFileQuota | null;
   };
   context: StateFileContext | null;
   session: StateFileSession | null;

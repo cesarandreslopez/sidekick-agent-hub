@@ -7,7 +7,7 @@ export const MAX_PLANS_PER_PROJECT = 50;
 
 export type PlanStepStatus = 'pending' | 'in_progress' | 'completed' | 'failed' | 'skipped';
 export type PlanStatus = 'in_progress' | 'completed' | 'failed' | 'abandoned';
-export type PlanSource = 'claude-code' | 'opencode' | 'codex';
+export type PlanSource = 'claude-code' | 'opencode' | 'codex' | 'gemini' | 'antigravity';
 export type PlanStepComplexity = 'low' | 'medium' | 'high';
 
 export interface PersistedPlanStep {

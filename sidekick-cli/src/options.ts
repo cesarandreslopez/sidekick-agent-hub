@@ -8,19 +8,37 @@
 import { Option } from 'commander';
 
 /** The session providers a reading command accepts for `--provider`. */
-export const SESSION_PROVIDER_CHOICES = ['claude-code', 'opencode', 'codex', 'auto'] as const;
+export const SESSION_PROVIDER_CHOICES = [
+  'claude-code',
+  'opencode',
+  'codex',
+  'gemini',
+  'antigravity',
+  'auto',
+] as const;
 export type SessionProviderChoice = (typeof SESSION_PROVIDER_CHOICES)[number];
+
+/** Canonicalize provider aliases (`gemini-cli` → `gemini`, `agy` → `antigravity`). */
+export function normalizeProviderAlias(value: string): string {
+  const lower = value.trim().toLowerCase();
+  if (lower === 'gemini-cli') return 'gemini';
+  if (lower === 'agy') return 'antigravity';
+  return lower;
+}
 
 /**
  * Every `--provider` value some command accepts: the session providers, plus
- * `zai` (quota), the `claude` / `z.ai` aliases (quota history), and `all`
- * (accounts). Commander parses the root option wherever it appears on the
- * line, so a subcommand's own `--provider` choices are never consulted; the
- * root list has to admit them all, and each command then checks the value it
- * received (`sessionProviderChoice()` for the session readers).
+ * `zai` (quota), `gemini-cli` / `agy` aliases, `claude` / `z.ai` aliases
+ * (quota history), and `all` (accounts). Commander parses the root option
+ * wherever it appears on the line, so a subcommand's own `--provider` choices
+ * are never consulted; the root list has to admit them all, and each command
+ * then checks the value it received (`sessionProviderChoice()` for the session
+ * readers).
  */
 export const ROOT_PROVIDER_CHOICES = [
   ...SESSION_PROVIDER_CHOICES,
+  'gemini-cli',
+  'agy',
   'zai',
   'z.ai',
   'claude',
@@ -31,7 +49,7 @@ export const ROOT_PROVIDER_CHOICES = [
 export function rootProviderOption(): Option {
   return new Option(
     '--provider <id>',
-    'Session provider: claude-code, opencode, codex, or auto (default); quota, quota history, and accounts accept more',
+    'Session provider: claude-code, opencode, codex, gemini, antigravity (agy), or auto (default); quota, quota history, and accounts accept more',
   ).choices([...ROOT_PROVIDER_CHOICES]);
 }
 
@@ -42,11 +60,11 @@ export function rootProviderOption(): Option {
  */
 export function sessionProviderChoice(value: unknown): SessionProviderChoice | undefined {
   if (value === undefined || value === null) return undefined;
-  if (
-    typeof value === 'string' &&
-    (SESSION_PROVIDER_CHOICES as readonly string[]).includes(value)
-  ) {
-    return value as SessionProviderChoice;
+  if (typeof value === 'string') {
+    const normalized = normalizeProviderAlias(value);
+    if ((SESSION_PROVIDER_CHOICES as readonly string[]).includes(normalized)) {
+      return normalized as SessionProviderChoice;
+    }
   }
   throw new Error(
     `--provider ${String(value)} is not a session provider for this command. Use ${listChoices(SESSION_PROVIDER_CHOICES)}.`,
@@ -60,13 +78,24 @@ export function listChoices(values: readonly string[]): string {
 }
 
 /** Providers `sidekick quota` reports on: the session providers plus quota-only zai. */
-export const QUOTA_PROVIDER_CHOICES = ['claude-code', 'opencode', 'codex', 'zai', 'auto'] as const;
+export const QUOTA_PROVIDER_CHOICES = [
+  'claude-code',
+  'opencode',
+  'codex',
+  'gemini',
+  'antigravity',
+  'zai',
+  'auto',
+] as const;
 
 /** The value `sidekick quota --provider` was given, or an error naming what it accepts. */
 export function quotaProviderChoice(value: unknown): string | undefined {
   if (value === undefined || value === null || value === '') return undefined;
-  if (typeof value === 'string' && (QUOTA_PROVIDER_CHOICES as readonly string[]).includes(value)) {
-    return value;
+  if (typeof value === 'string') {
+    const normalized = normalizeProviderAlias(value);
+    if ((QUOTA_PROVIDER_CHOICES as readonly string[]).includes(normalized)) {
+      return normalized;
+    }
   }
   throw new Error(
     `--provider ${String(value)} is not a quota provider. Use ${listChoices(QUOTA_PROVIDER_CHOICES)}${value === 'all' ? ', or --all for every provider' : ' (--all shows every provider)'}.`,
@@ -78,13 +107,15 @@ export function sessionProviderOption(): Option {
   return new Option(
     '--provider <id>',
     `Session provider: ${listChoices(SESSION_PROVIDER_CHOICES)} (default: auto)`,
-  ).choices([...SESSION_PROVIDER_CHOICES]);
+  ).choices([...SESSION_PROVIDER_CHOICES, 'gemini-cli', 'agy']);
 }
 
 /** Quota provider: adds zai, which is quota-only. */
 export function quotaProviderOption(): Option {
   return new Option('--provider <id>', 'Provider to inspect (default: auto)').choices([
     ...QUOTA_PROVIDER_CHOICES,
+    'gemini-cli',
+    'agy',
   ]);
 }
 
@@ -92,8 +123,18 @@ export function quotaProviderOption(): Option {
 export function quotaHistoryProviderOption(): Option {
   return new Option(
     '--provider <id>',
-    'Limit to a single runtime provider: claude, codex, zai (default: all)',
-  ).choices(['claude', 'claude-code', 'codex', 'zai', 'z.ai']);
+    'Limit to a single runtime provider: claude, codex, zai, gemini, antigravity (default: all)',
+  ).choices([
+    'claude',
+    'claude-code',
+    'codex',
+    'zai',
+    'z.ai',
+    'gemini',
+    'gemini-cli',
+    'antigravity',
+    'agy',
+  ]);
 }
 
 export function reportThemeOption(): Option {

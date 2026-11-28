@@ -1,4 +1,3 @@
-import type { AccountProviderId } from './providerIds';
 import type {
   FetchProviderServiceStatusOptions,
   ObservedProviderServiceStatus,
@@ -6,9 +5,10 @@ import type {
   ProviderServiceSeverity,
   ProviderServiceStatus,
   ProviderServiceStatusFailureReason,
+  ServiceStatusProviderId,
 } from './providerServiceStatusTypes';
 
-const SOURCES: Record<AccountProviderId, string> = {
+const SOURCES: Record<ServiceStatusProviderId, string> = {
   'claude-code': 'https://status.claude.com/api/v2/summary.json',
   codex: 'https://status.openai.com/api/v2/summary.json',
 };
@@ -105,7 +105,7 @@ function parseSummary(
  * own freshness and component/endpoint correlation. Omitted incidents are null.
  */
 export async function fetchProviderServiceStatus(
-  provider: AccountProviderId,
+  provider: ServiceStatusProviderId,
   { signal }: FetchProviderServiceStatusOptions = {},
 ): Promise<ProviderServiceStatus> {
   const sourceUrl = SOURCES[provider];

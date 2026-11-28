@@ -1,5 +1,6 @@
 import { resolveActiveClaudeAccount } from './accounts';
 import { resolveActiveCodexAccount } from './codexProfiles';
+import { resolveActiveGeminiAccount } from './geminiProfiles';
 
 export interface ActiveProviderAccountStatus {
   present: boolean;
@@ -12,6 +13,7 @@ export interface ActiveAccountStatus {
   ok: boolean;
   claude: ActiveProviderAccountStatus;
   codex: ActiveProviderAccountStatus;
+  gemini?: ActiveProviderAccountStatus;
   error?: string;
 }
 
@@ -41,6 +43,7 @@ export function getActiveAccountStatus(
   try {
     const claudeAccount = resolveActiveClaudeAccount(options);
     const codexAccount = resolveActiveCodexAccount(options);
+    const geminiAccount = resolveActiveGeminiAccount(options);
 
     const claude =
       claudeAccount.source !== 'none'
@@ -64,11 +67,23 @@ export function getActiveAccountStatus(
             label: codexAccount.label ?? codexAccount.email ?? codexAccount.providerAccountId,
           }
         : { present: false };
+    const gemini =
+      geminiAccount.source !== 'none'
+        ? {
+            present: true,
+            ...(geminiAccount.registryAccountId
+              ? { accountId: geminiAccount.registryAccountId }
+              : {}),
+            email: geminiAccount.email,
+            label: geminiAccount.label ?? geminiAccount.email ?? geminiAccount.providerAccountId,
+          }
+        : { present: false };
 
     return {
-      ok: claude.present || codex.present,
+      ok: claude.present || codex.present || gemini.present,
       claude,
       codex,
+      gemini,
       error,
     };
   } catch (caught) {
@@ -76,6 +91,7 @@ export function getActiveAccountStatus(
       ok: false,
       claude: { present: false },
       codex: { present: false },
+      gemini: { present: false },
       error: error ?? errorMessage(caught),
     };
   }

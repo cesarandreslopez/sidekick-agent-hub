@@ -162,7 +162,11 @@ describe('accounts actions', () => {
     ]);
     const parsed = JSON.parse(ctx.stdout[0]);
     expect(parsed.registeredNow).toEqual(['work']);
-    expect(parsed.activeByProvider).toEqual({ 'claude-code': 'work', codex: 'c' });
+    expect(parsed.activeByProvider).toEqual({
+      'claude-code': 'work',
+      codex: 'c',
+      gemini: null,
+    });
     expect(parsed.accounts).toHaveLength(2);
   });
 
@@ -344,7 +348,7 @@ describe('accounts actions', () => {
     });
     const both = makeCtx();
     await undoAction(both);
-    expect(both.stderr[0]).toContain('Both providers');
+    expect(both.stderr[0]).toContain('Multiple providers');
   });
 
   it('adds an account through an isolated login and offers activation', async () => {

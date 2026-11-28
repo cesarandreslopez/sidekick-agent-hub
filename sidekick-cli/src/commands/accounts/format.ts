@@ -15,9 +15,10 @@ import type {
 export const PROVIDER_NAMES: Record<AccountProviderId, string> = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
+  gemini: 'Gemini CLI',
 };
 
-export const PROVIDER_ORDER: AccountProviderId[] = ['claude-code', 'codex'];
+export const PROVIDER_ORDER: AccountProviderId[] = ['claude-code', 'codex', 'gemini'];
 
 export type HealthColor = 'green' | 'yellow' | 'red' | 'gray';
 

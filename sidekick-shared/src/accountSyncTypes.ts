@@ -28,6 +28,7 @@ export type SyncReason = 'startup' | 'watch' | 'poll' | 'pre-switch' | 'manual';
 export interface SyncReport {
   claude: ProviderSyncReport;
   codex: ProviderSyncReport;
+  gemini?: ProviderSyncReport;
   ranAt: number;
   reason: SyncReason;
 }

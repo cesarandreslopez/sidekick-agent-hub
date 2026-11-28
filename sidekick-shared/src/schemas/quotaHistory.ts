@@ -10,6 +10,7 @@
  */
 
 import * as z from 'zod';
+import { RUNTIME_QUOTA_PROVIDER_IDS } from '../providerIds';
 import type {
   QuotaHistoryRuntimeProvider,
   QuotaHistorySample,
@@ -18,11 +19,9 @@ import type {
 
 // ── QuotaHistoryRuntimeProvider ──
 
-export const quotaHistoryRuntimeProviderSchema = z.enum([
-  'claude',
-  'codex',
-  'zai',
-]) satisfies z.ZodType<QuotaHistoryRuntimeProvider>;
+export const quotaHistoryRuntimeProviderSchema = z.enum(
+  RUNTIME_QUOTA_PROVIDER_IDS,
+) satisfies z.ZodType<QuotaHistoryRuntimeProvider>;
 
 // ── QuotaHistorySample ──
 

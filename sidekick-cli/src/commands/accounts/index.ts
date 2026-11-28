@@ -122,9 +122,9 @@ export async function pickerAction(ctx: AccountsContext): Promise<void> {
 export function registerAccountsCommand(program: Command): void {
   const accounts = new Command('accounts')
     .description(
-      'Manage Claude Code and Codex accounts: list, add, switch, and run parallel sessions',
+      'Manage Claude Code, Codex, and Gemini CLI accounts: list, add, switch, and run parallel sessions',
     )
-    .option('--provider <id>', 'claude-code, codex, or all (default: all)')
+    .option('--provider <id>', 'claude-code, codex, gemini, or all (default: all)')
     .addHelpText('after', ACCOUNTS_EXAMPLES)
     .action(async (_opts: Record<string, unknown>, cmd: Command) => {
       const ctx = contextFromCommand(cmd, cmd.opts());
@@ -135,7 +135,7 @@ export function registerAccountsCommand(program: Command): void {
   accounts
     .command('list')
     .description('Show saved accounts with health and expiry')
-    .option('--provider <id>', 'claude-code, codex, or all')
+    .option('--provider <id>', 'claude-code, codex, gemini, or all')
     .action(async (opts: Record<string, unknown>, cmd: Command) =>
       listAction(contextFromCommand(cmd, opts)),
     );
@@ -143,7 +143,7 @@ export function registerAccountsCommand(program: Command): void {
   accounts
     .command('add')
     .description('Sign in to a new account in an isolated profile (the current login is untouched)')
-    .option('--provider <id>', 'claude-code or codex (prompted when omitted)')
+    .option('--provider <id>', 'claude-code, codex, or gemini (prompted when omitted)')
     .option('--label <name>', 'Display name (default: the signed-in email)')
     .option(
       '--current',

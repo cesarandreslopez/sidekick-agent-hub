@@ -111,6 +111,10 @@ const {
   mockFetchOnce,
   mockResolveCodexQuota,
   mockResolveZaiQuota,
+  mockResolveGeminiQuota,
+  mockResolveAntigravityQuota,
+  mockHasGeminiOauthCredentials,
+  mockIsAntigravityInstalled,
   mockResolveProvider,
   mockFetchPeakHoursStatus,
   mockZaiRows,
@@ -119,6 +123,10 @@ const {
   mockFetchOnce: vi.fn(),
   mockResolveCodexQuota: vi.fn(),
   mockResolveZaiQuota: vi.fn(),
+  mockResolveGeminiQuota: vi.fn(),
+  mockResolveAntigravityQuota: vi.fn(),
+  mockHasGeminiOauthCredentials: vi.fn(() => false),
+  mockIsAntigravityInstalled: vi.fn(() => false),
   mockResolveProvider: vi.fn(),
   mockFetchPeakHoursStatus: vi.fn(),
   mockZaiRows: vi.fn(() => []),
@@ -172,6 +180,11 @@ vi.mock('sidekick-shared', async () => ({
     return `${Math.floor(minutes / 60)}h ago`;
   },
   resolveActiveClaudeAccount: () => ({ source: 'none' }),
+  resolveActiveGeminiAccount: () => ({ source: 'none' }),
+  hasGeminiOauthCredentials: () => mockHasGeminiOauthCredentials(),
+  isAntigravityInstalled: () => mockIsAntigravityInstalled(),
+  ANTIGRAVITY_STATUSLINE_SETUP_HINT:
+    'No Antigravity quota sample recorded yet. Configure `"statusLine": { "command": "sidekick statusline" }` in ~/.gemini/antigravity-cli/settings.json.',
   getActiveCodexAccount: () => mockActiveCodexAccount(),
   resolveActiveCodexAccount: () => {
     const account = mockActiveCodexAccount();
@@ -221,6 +234,8 @@ vi.mock('sidekick-shared', async () => ({
   resolveQuota: (options: { providerId: string }) => {
     if (options.providerId === 'codex') return mockResolveCodexQuota(options);
     if (options.providerId === 'zai') return mockResolveZaiQuota(options);
+    if (options.providerId === 'gemini') return mockResolveGeminiQuota(options);
+    if (options.providerId === 'antigravity') return mockResolveAntigravityQuota(options);
     return mockFetchOnce(options);
   },
   resolveZaiTier: () => 'lite',
@@ -316,6 +331,30 @@ describe('quotaAction', () => {
     mockFetchOnce.mockReset();
     mockResolveCodexQuota.mockReset();
     mockResolveZaiQuota.mockReset();
+    mockResolveGeminiQuota.mockReset().mockResolvedValue({
+      runtimeProvider: 'gemini',
+      providerId: 'gemini',
+      fiveHour: { utilization: 0, resetsAt: '' },
+      sevenDay: { utilization: 0, resetsAt: '' },
+      available: false,
+      error: 'No Gemini CLI OAuth credentials found',
+      resolution: 'unavailable',
+      freshness: 'unavailable',
+      stale: false,
+    });
+    mockResolveAntigravityQuota.mockReset().mockResolvedValue({
+      runtimeProvider: 'antigravity',
+      providerId: 'antigravity',
+      fiveHour: { utilization: 0, resetsAt: '' },
+      sevenDay: { utilization: 0, resetsAt: '' },
+      available: false,
+      error: 'No Antigravity quota sample recorded yet.',
+      resolution: 'unavailable',
+      freshness: 'unavailable',
+      stale: false,
+    });
+    mockHasGeminiOauthCredentials.mockReset().mockReturnValue(false);
+    mockIsAntigravityInstalled.mockReset().mockReturnValue(false);
     mockResolveProvider.mockReset();
     mockFetchPeakHoursStatus.mockReset();
     mockZaiRows.mockReset();
@@ -1177,5 +1216,75 @@ describe('quotaAction', () => {
     expect(stdoutData).toContain('40%');
     expect(stderrData).toContain('Codex rate-limit data is unavailable.');
     expect(process.exitCode).toBe(1);
+  });
+
+  it('prints Gemini CLI quota for --provider gemini', async () => {
+    mockResolveGeminiQuota.mockResolvedValue({
+      runtimeProvider: 'gemini',
+      providerId: 'gemini',
+      fiveHour: {
+        utilization: 25,
+        resetsAt: new Date(Date.now() + 6 * 3600_000).toISOString(),
+        windowMs: 86_400_000,
+      },
+      sevenDay: {
+        utilization: 10,
+        resetsAt: new Date(Date.now() + 6 * 3600_000).toISOString(),
+        windowMs: 86_400_000,
+      },
+      fiveHourLabel: 'Pro (24h)',
+      sevenDayLabel: 'Flash (24h)',
+      planLabel: 'Gemini Code Assist Standard',
+      available: true,
+      source: 'api',
+      resolution: 'api',
+      freshness: 'fresh',
+      stale: false,
+    });
+
+    const { quotaAction } = await import('./quota');
+    await quotaAction({}, makeCmd(false, { provider: 'gemini' }));
+
+    expect(process.exitCode).toBeUndefined();
+    expect(stdoutData).toContain('Gemini CLI Quota (plan: Gemini Code Assist Standard)');
+    expect(stdoutData).toContain('Pro (24h)');
+    expect(stdoutData).toContain('25%');
+    expect(stdoutData).toContain('Flash (24h)');
+    expect(stdoutData).toContain('10%');
+    expect(stdoutData).toContain('Google Code Assist API');
+  });
+
+  it('prints Antigravity quota for --provider agy', async () => {
+    mockResolveAntigravityQuota.mockResolvedValue({
+      runtimeProvider: 'antigravity',
+      providerId: 'antigravity',
+      fiveHour: {
+        utilization: 30,
+        resetsAt: new Date(Date.now() + 2 * 3600_000).toISOString(),
+      },
+      sevenDay: {
+        utilization: 0,
+        resetsAt: '',
+        absent: true,
+      },
+      fiveHourLabel: '5-Hour',
+      sevenDayLabel: 'Weekly',
+      available: true,
+      source: 'statusline',
+      capturedSource: 'statusline',
+      capturedAt: new Date().toISOString(),
+      ageMs: 5_000,
+      resolution: 'snapshot-fresh',
+      freshness: 'fresh',
+      stale: false,
+    });
+
+    const { quotaAction } = await import('./quota');
+    await quotaAction({}, makeCmd(false, { provider: 'agy' }));
+
+    expect(process.exitCode).toBeUndefined();
+    expect(stdoutData).toContain('Antigravity Quota');
+    expect(stdoutData).toContain('30%');
+    expect(stdoutData).toContain('status-line sample');
   });
 });

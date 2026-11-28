@@ -1,5 +1,6 @@
 import type { Command } from 'commander';
 import {
+  ANTIGRAVITY_DEFAULT_ACCOUNT_ID,
   composeContext,
   formatCost,
   formatLocalDateKey,
@@ -100,6 +101,8 @@ export async function todayAction(_opts: Record<string, unknown>, cmd: Command):
     const codexQuota = accounts.codex.accountId
       ? readQuotaSnapshot('codex', accounts.codex.accountId)
       : null;
+    const geminiQuota = readQuotaSnapshot('gemini', accounts.gemini?.accountId ?? 'default');
+    const antigravityQuota = readQuotaSnapshot('antigravity', ANTIGRAVITY_DEFAULT_ACCOUNT_ID);
     const newestDecision = context.decisions.items[0];
     const openTasks = openTasksForBrief(tasks);
     const yesterday = history?.daily?.[yesterdayKey] ?? null;
@@ -122,7 +125,13 @@ export async function todayAction(_opts: Record<string, unknown>, cmd: Command):
           }
         : null,
       latestHandoff: compactBriefText(context.handoff),
-      quota: formatStatusline({ accounts, claudeQuota, codexQuota }),
+      quota: formatStatusline({
+        accounts,
+        claudeQuota,
+        codexQuota,
+        geminiQuota,
+        antigravityQuota,
+      }),
       peakHours: scheduledPeakHoursLine(),
     };
 

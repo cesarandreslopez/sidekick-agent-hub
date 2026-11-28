@@ -125,6 +125,7 @@ describe('accountManager schemas', () => {
       activeByProvider: {
         'claude-code': 'claude-uuid',
         codex: 'codex-id',
+        gemini: null,
       },
     };
     expect(listAllAccountsResultSchema.parse(list)).toEqual(list);

@@ -60,6 +60,8 @@ Defined as `ProviderId` and `SessionProviderBase` in `sidekick-shared/src/provid
 | `claude-code` | Claude Code sessions | `~/.claude/projects/` (`$CLAUDE_CONFIG_DIR/projects/` when set)                                                                                |
 | `opencode`    | OpenCode sessions    | OpenCode data dir (`~/.local/share/opencode/`, `~/Library/Application Support/opencode/`, `%LOCALAPPDATA%\opencode\` or `%APPDATA%\opencode\`) |
 | `codex`       | Codex CLI sessions   | `~/.codex/sessions/` and `~/.codex/archived_sessions/` (plus legacy profile session dirs recorded under the old per-profile-home model)        |
+| `gemini`      | Gemini CLI sessions  | `~/.gemini/tmp/<project>/chats/session-*.jsonl` and legacy `.json` (honours `GEMINI_CLI_HOME`)                                                 |
+| `antigravity` | Antigravity sessions | `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl` and `~/.gemini/antigravity/brain/<id>/...`                      |
 
 Each session provider normalizes raw data into the canonical `SessionEvent` format (`ClaudeSessionEvent` is a compatibility alias).
 
@@ -86,7 +88,7 @@ Both provider types use the shared detection in `sidekick-shared/src/providers/d
 2. Ranks them by most recent activity (mtime)
 3. Selects the most recently active provider, falling back to `claude-code` when none has data; an explicit setting overrides detection
 
-For inference, a detected `claude-code` maps to `claude-max`; `opencode` and `codex` keep their IDs. Detection does not establish that the inference executable is installed or authenticated. The selected inference client checks availability separately.
+For inference, a detected `claude-code` maps to `claude-max`; `opencode` and `codex` keep their IDs; `gemini` and `antigravity` are skipped for inference in 0.34.0 (falling back to the next detected inference-capable provider or `claude-max`). Detection does not establish that the inference executable is installed or authenticated. The selected inference client checks availability separately.
 
 ## Independence
 

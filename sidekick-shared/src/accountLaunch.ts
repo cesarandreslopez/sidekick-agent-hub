@@ -24,6 +24,14 @@ import {
   getSystemCodexHome,
   readFileOrNull,
 } from './codexPaths';
+import {
+  geminiCliHomeForDotDir,
+  getGeminiProfileDotDir,
+  getGeminiProfileHome,
+  getSystemGeminiHome,
+  isSidekickGeminiHome,
+} from './geminiPaths';
+import { isLiveGeminiProfile } from './geminiProfiles';
 import { atomicWriteFileSync, atomicWriteJsonSync } from './writers/atomic';
 
 export interface AccountLaunchEnv {
@@ -37,7 +45,7 @@ export interface AccountLaunchEnv {
   env: Record<string, string>;
   /** Variables the host must remove from the child's environment. */
   envUnset: string[];
-  command: 'claude' | 'codex';
+  command: 'claude' | 'codex' | 'gemini';
   health: AccountHealth;
   warnings: string[];
   /** Set when the account cannot be launched (expired or missing credentials). */
@@ -90,17 +98,29 @@ function materializeCodexHome(home: string): void {
   if (fileMode !== current) atomicWriteFileSync(configTarget, fileMode);
 }
 
+function materializeGeminiHome(accountId: string): void {
+  const dotDir = getGeminiProfileDotDir(accountId);
+  fs.mkdirSync(dotDir, { recursive: true, mode: 0o700 });
+  const settingsTarget = path.join(dotDir, 'settings.json');
+  if (!fs.existsSync(settingsTarget)) {
+    const settings = readFileOrNull(path.join(getSystemGeminiHome(), 'settings.json'));
+    if (settings) atomicWriteFileSync(settingsTarget, settings);
+  }
+}
+
 export function getAccountLaunchEnv(
   provider: AccountProviderId,
   accountId: string,
   options: AccountLaunchOptions = {},
 ): AccountLaunchEnv {
   const profile = listSavedAccountProfiles(provider).find((p) => p.id === accountId);
-  const command = provider === 'codex' ? 'codex' : 'claude';
+  const command = provider === 'codex' ? 'codex' : provider === 'gemini' ? 'gemini' : 'claude';
   const home =
     provider === 'codex'
       ? getCodexProfileHome(accountId)
-      : getClaudeProfileHome(profile?.providerAccountId ?? accountId);
+      : provider === 'gemini'
+        ? getGeminiProfileHome(accountId)
+        : getClaudeProfileHome(profile?.providerAccountId ?? accountId);
   const health = getAccountHealth(provider, accountId);
   const warnings: string[] = [];
   const base: AccountLaunchEnv = {
@@ -109,14 +129,34 @@ export function getAccountLaunchEnv(
     label: profile?.label,
     email: profile?.email ?? profile?.metadata?.email,
     home,
-    env: provider === 'codex' ? { CODEX_HOME: home } : { CLAUDE_CONFIG_DIR: home },
-    envUnset: provider === 'codex' ? [] : [CLAUDE_SECURESTORAGE_CONFIG_DIR_ENV],
+    env:
+      provider === 'codex'
+        ? { CODEX_HOME: home }
+        : provider === 'gemini'
+          ? { GEMINI_CLI_HOME: home }
+          : { CLAUDE_CONFIG_DIR: home },
+    envUnset: provider === 'claude-code' ? [CLAUDE_SECURESTORAGE_CONFIG_DIR_ENV] : [],
     command,
     health,
     warnings,
   };
   if (!profile) {
     return { ...base, error: `${provider} account ${accountId} not found.` };
+  }
+  if (provider === 'gemini' && isSidekickGeminiHome(getSystemGeminiHome())) {
+    return {
+      ...base,
+      error: 'Unset GEMINI_CLI_HOME before managing accounts; it names a Sidekick-owned home.',
+    };
+  }
+  if (provider === 'gemini' && isLiveGeminiProfile(profile)) {
+    const liveHome = geminiCliHomeForDotDir(getSystemGeminiHome());
+    return {
+      ...base,
+      home: liveHome,
+      env: { GEMINI_CLI_HOME: liveHome },
+      warnings: ['This account is the live login, so the session uses the normal Gemini home.'],
+    };
   }
   if (provider === 'codex' && isSidekickCodexHome(getSystemCodexHome())) {
     return {
@@ -190,6 +230,7 @@ export function getAccountLaunchEnv(
   if (options.materialize !== false) {
     try {
       if (provider === 'codex') materializeCodexHome(home);
+      else if (provider === 'gemini') materializeGeminiHome(accountId);
       else materializeClaudeHome(home);
     } catch (err) {
       warnings.push(`Could not prepare the isolated home: ${err}`);

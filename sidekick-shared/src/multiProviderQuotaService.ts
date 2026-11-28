@@ -30,6 +30,18 @@ interface ZaiWatcherLike extends Disposable {
   onUpdate(cb: (state: ProviderQuotaState<'zai'>) => void): Disposable;
 }
 
+interface GeminiWatcherLike extends Disposable {
+  start(): void;
+  stop(): void;
+  onUpdate(cb: (state: ProviderQuotaState<'gemini'>) => void): Disposable;
+}
+
+interface AntigravityWatcherLike extends Disposable {
+  start(): void;
+  stop(): void;
+  onUpdate(cb: (state: ProviderQuotaState<'antigravity'>) => void): Disposable;
+}
+
 export interface MultiProviderQuotaServiceOptions {
   activeIntervalMs?: number;
   idleIntervalMs?: number;
@@ -39,6 +51,8 @@ export interface MultiProviderQuotaServiceOptions {
   codexWorkspacePath?: string;
   codexWatcher?: CodexWatcherLike | null;
   zaiWatcher?: ZaiWatcherLike | null;
+  geminiWatcher?: GeminiWatcherLike | null;
+  antigravityWatcher?: AntigravityWatcherLike | null;
   readClaudeCredentials?: () => Promise<ClaudeMaxCredentials | null>;
   readClaudeAccount?: typeof resolveActiveClaudeAccount;
   fetchClaudeQuota?: (accessToken: string) => Promise<QuotaState>;
@@ -107,6 +121,12 @@ export class MultiProviderQuotaService implements Disposable {
   private readonly zaiWatcher: ZaiWatcherLike | null;
   private readonly ownsZaiWatcher: boolean;
   private zaiSubscription: Disposable | null = null;
+  private readonly geminiWatcher: GeminiWatcherLike | null;
+  private readonly ownsGeminiWatcher: boolean;
+  private geminiSubscription: Disposable | null = null;
+  private readonly antigravityWatcher: AntigravityWatcherLike | null;
+  private readonly ownsAntigravityWatcher: boolean;
+  private antigravitySubscription: Disposable | null = null;
 
   private timer: ReturnType<typeof setTimeout> | undefined;
   private polling = false;
@@ -167,6 +187,20 @@ export class MultiProviderQuotaService implements Disposable {
       this.zaiWatcher?.onUpdate((state) => {
         this.updateProviderQuota('zai', state);
       }) ?? null;
+
+    this.geminiWatcher = options.geminiWatcher ?? null;
+    this.ownsGeminiWatcher = false;
+    this.geminiSubscription =
+      this.geminiWatcher?.onUpdate((state) => {
+        this.updateProviderQuota('gemini', state);
+      }) ?? null;
+
+    this.antigravityWatcher = options.antigravityWatcher ?? null;
+    this.ownsAntigravityWatcher = false;
+    this.antigravitySubscription =
+      this.antigravityWatcher?.onUpdate((state) => {
+        this.updateProviderQuota('antigravity', state);
+      }) ?? null;
   }
 
   startPolling(): void {
@@ -175,6 +209,8 @@ export class MultiProviderQuotaService implements Disposable {
     this.accountSubscription ??= this.subscribeAccountsChanged(() => this.wakeForAccountChange());
     this.codexWatcher?.start();
     this.zaiWatcher?.start();
+    this.geminiWatcher?.start();
+    this.antigravityWatcher?.start();
     this.wakeForAccountChange();
     this.log?.('[Quota] Polling started');
   }
@@ -189,6 +225,8 @@ export class MultiProviderQuotaService implements Disposable {
     }
     this.codexWatcher?.stop();
     this.zaiWatcher?.stop();
+    this.geminiWatcher?.stop();
+    this.antigravityWatcher?.stop();
     this.accountSubscription?.dispose();
     this.accountSubscription = null;
     this.log?.('[Quota] Polling stopped');
@@ -227,6 +265,8 @@ export class MultiProviderQuotaService implements Disposable {
   updateProviderQuota(provider: 'claude', state: ProviderQuotaState<'claude'>): void;
   updateProviderQuota(provider: 'codex', state: ProviderQuotaState<'codex'>): void;
   updateProviderQuota(provider: 'zai', state: ProviderQuotaState<'zai'>): void;
+  updateProviderQuota(provider: 'gemini', state: ProviderQuotaState<'gemini'>): void;
+  updateProviderQuota(provider: 'antigravity', state: ProviderQuotaState<'antigravity'>): void;
   updateProviderQuota(provider: RuntimeQuotaProvider, state: ProviderQuotaState): void {
     if (provider === 'claude') {
       const nextState = this.withClaudeAccountDetails({
@@ -260,6 +300,34 @@ export class MultiProviderQuotaService implements Disposable {
       return;
     }
 
+    if (provider === 'gemini') {
+      const nextState: ProviderQuotaState<'gemini'> = {
+        ...state,
+        runtimeProvider: 'gemini',
+        providerId: 'gemini',
+      };
+      this.quotaByProvider = {
+        ...this.quotaByProvider,
+        gemini: nextState,
+      };
+      this.emit();
+      return;
+    }
+
+    if (provider === 'antigravity') {
+      const nextState: ProviderQuotaState<'antigravity'> = {
+        ...state,
+        runtimeProvider: 'antigravity',
+        providerId: 'antigravity',
+      };
+      this.quotaByProvider = {
+        ...this.quotaByProvider,
+        antigravity: nextState,
+      };
+      this.emit();
+      return;
+    }
+
     const nextState: ProviderQuotaState<'codex'> = {
       ...state,
       runtimeProvider: 'codex',
@@ -283,6 +351,16 @@ export class MultiProviderQuotaService implements Disposable {
     this.zaiSubscription = null;
     if (this.ownsZaiWatcher) {
       this.zaiWatcher?.dispose();
+    }
+    this.geminiSubscription?.dispose();
+    this.geminiSubscription = null;
+    if (this.ownsGeminiWatcher) {
+      this.geminiWatcher?.dispose();
+    }
+    this.antigravitySubscription?.dispose();
+    this.antigravitySubscription = null;
+    if (this.ownsAntigravityWatcher) {
+      this.antigravityWatcher?.dispose();
     }
     this.listeners.splice(0, this.listeners.length);
   }
@@ -404,6 +482,8 @@ export class MultiProviderQuotaService implements Disposable {
     }
     this.codexWatcher?.start();
     this.zaiWatcher?.start();
+    this.geminiWatcher?.start();
+    this.antigravityWatcher?.start();
     if (this.pollInFlight) {
       this.pendingWake = true;
       return;

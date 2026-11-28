@@ -2,9 +2,11 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import * as z from 'zod';
 import {
+  AntigravityProvider,
   ClaudeCodeProvider,
   CodexProvider,
   EventAggregator,
+  GeminiProvider,
   OpenCodeProvider,
   buildSessionContextSnapshot,
   composeContext,
@@ -34,6 +36,8 @@ interface McpFactsOptions {
 function createProvider(providerId: ProviderId): SessionProviderBase {
   if (providerId === 'codex') return new CodexProvider({ includeCompressedRollouts: true });
   if (providerId === 'opencode') return new OpenCodeProvider();
+  if (providerId === 'gemini') return new GeminiProvider();
+  if (providerId === 'antigravity') return new AntigravityProvider();
   return new ClaudeCodeProvider();
 }
 

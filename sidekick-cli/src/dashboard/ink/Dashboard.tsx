@@ -191,7 +191,11 @@ export function Dashboard({
 
   // ── Quota alert detection ──
   useEffect(() => {
-    if (metrics.providerId !== 'claude-code') {
+    if (
+      metrics.providerId !== 'claude-code' &&
+      metrics.providerId !== 'gemini' &&
+      metrics.providerId !== 'antigravity'
+    ) {
       lastQuotaAlertKeyRef.current = null;
       return;
     }
@@ -688,12 +692,15 @@ export function Dashboard({
   );
 
   const activeAccountBadge = useMemo(() => {
+    const preferredProvider =
+      metrics.providerId === 'codex' || /codex/i.test(metrics.providerName ?? '')
+        ? 'codex'
+        : metrics.providerId === 'gemini' || /gemini/i.test(metrics.providerName ?? '')
+          ? 'gemini'
+          : 'claude-code';
     const active =
-      (accountViews ?? []).find(
-        (view) =>
-          view.isActive &&
-          view.providerId === (/codex/i.test(metrics.providerName ?? '') ? 'codex' : 'claude-code'),
-      ) ?? (accountViews ?? []).find((view) => view.isActive);
+      (accountViews ?? []).find((view) => view.isActive && view.providerId === preferredProvider) ??
+      (accountViews ?? []).find((view) => view.isActive);
     if (!active) return null;
     const color =
       active.health.state === 'fresh'

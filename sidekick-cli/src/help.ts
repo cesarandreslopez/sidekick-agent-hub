@@ -31,7 +31,9 @@ Examples:
 export const QUOTA_EXAMPLES = `
 Examples:
   $ sidekick quota                          Auto-detected provider utilization
-  $ sidekick quota --all                    Claude, Codex, and z.ai side by side
+  $ sidekick quota --all                    Claude, Codex, Gemini CLI, Antigravity, and z.ai
+  $ sidekick quota --provider gemini        Gemini CLI 24-hour Pro/Flash buckets
+  $ sidekick quota --provider antigravity   Antigravity quota from status-line snapshots
   $ sidekick quota --provider zai           z.ai 5-hour and weekly windows
   $ sidekick quota history --weeks 8        Utilization heatmap for this workspace
 `;
@@ -89,8 +91,10 @@ Examples:
 `;
 
 export const STATUSLINE_HELP = `
-Claude Code runs this on every prompt. To install it, add to ~/.claude/settings.json:
-  "statusLine": { "type": "command", "command": "sidekick statusline" }
-(or run "Sidekick: Install Statusline" in VS Code). It reads the JSON Claude Code
-pipes on stdin and prints one line; with that payload it also records the
-official five-hour and weekly limits.`;
+Claude Code and Antigravity (agy) run this on every prompt. To install it:
+  Claude Code (~/.claude/settings.json):
+    "statusLine": { "type": "command", "command": "sidekick statusline" }
+  Antigravity (~/.gemini/antigravity-cli/settings.json):
+    "statusLine": { "command": "sidekick statusline" }
+(or run "Sidekick: Install Statusline" in VS Code). It reads the JSON piped on
+stdin, prints one line, and persists official quota limits to Sidekick's cache.`;

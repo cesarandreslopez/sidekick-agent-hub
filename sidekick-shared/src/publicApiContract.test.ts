@@ -234,10 +234,28 @@ describe('public API consumer contracts', () => {
   });
 
   it('exports provider-id unions as stable runtime values', () => {
-    expect(api.SESSION_PROVIDER_IDS).toEqual(['claude-code', 'opencode', 'codex']);
-    expect(api.ACCOUNT_PROVIDER_IDS).toEqual(['claude-code', 'codex']);
-    expect(api.QUOTA_PROVIDER_IDS).toEqual(['claude-code', 'codex', 'zai']);
-    expect(api.RUNTIME_QUOTA_PROVIDER_IDS).toEqual(['claude', 'codex', 'zai']);
+    expect(api.SESSION_PROVIDER_IDS).toEqual([
+      'claude-code',
+      'opencode',
+      'codex',
+      'gemini',
+      'antigravity',
+    ]);
+    expect(api.ACCOUNT_PROVIDER_IDS).toEqual(['claude-code', 'codex', 'gemini']);
+    expect(api.QUOTA_PROVIDER_IDS).toEqual([
+      'claude-code',
+      'codex',
+      'zai',
+      'gemini',
+      'antigravity',
+    ]);
+    expect(api.RUNTIME_QUOTA_PROVIDER_IDS).toEqual([
+      'claude',
+      'codex',
+      'zai',
+      'gemini',
+      'antigravity',
+    ]);
     expect(api.MODEL_PROVIDER_IDS).toEqual(['anthropic', 'openai', 'google', 'unknown']);
     expect(api.RESOLVED_MODEL_CATALOG_SCHEMA_VERSION).toBe(1);
   });

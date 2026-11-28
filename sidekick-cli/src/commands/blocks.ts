@@ -186,6 +186,8 @@ const PROVIDER_LABELS: Record<ProviderId, string> = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
   opencode: 'OpenCode',
+  gemini: 'Gemini CLI',
+  antigravity: 'Antigravity',
 };
 
 function windowLabel(report: BlocksReport): string {

@@ -383,7 +383,9 @@ export type {
   RegisterModelPricingOptions,
 } from './modelInfo';
 
+export { SERVICE_STATUS_PROVIDER_IDS } from './providerServiceStatusTypes';
 export type {
+  ServiceStatusProviderId,
   ProviderServiceSeverity,
   ProviderServiceComponent,
   ProviderServiceIncident,
@@ -395,6 +397,10 @@ export type {
 } from './providerServiceStatusTypes';
 
 export { fetchProviderServiceStatus } from './providerServiceStatus';
+export { GeminiProvider, geminiProviderFactory } from './providers/gemini';
+export type { GeminiProviderOptions } from './providers/gemini';
+export { AntigravityProvider, antigravityProviderFactory } from './providers/antigravity';
+export type { AntigravityProviderOptions } from './providers/antigravity';
 
 // Tool categories across providers
 export { classifyTool, TOOL_CATEGORIES } from './toolCategory';

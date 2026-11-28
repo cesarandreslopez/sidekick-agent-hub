@@ -36,6 +36,7 @@ export interface AccountLoginRunResult {
 const PROVIDER_LABELS: Record<AccountProviderId, string> = {
   'claude-code': 'Claude',
   codex: 'Codex',
+  gemini: 'Gemini CLI',
 };
 
 function shellQuote(value: string): string {

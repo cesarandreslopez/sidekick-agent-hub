@@ -595,48 +595,62 @@ export class SessionsPanel implements SidePanel {
       }
 
       // ── Quota section
-      const quotaLabel = m.providerId === 'codex' ? 'Rate Limits' : 'Quota';
+      const quotaLabel =
+        m.providerId === 'codex'
+          ? 'Rate Limits'
+          : m.providerId === 'gemini'
+            ? 'Gemini Quota'
+            : m.providerId === 'antigravity'
+              ? 'Antigravity Quota'
+              : 'Quota';
       if (m.quota?.available) {
         const q = m.quota;
         lines.push('', sectionHeader(quotaLabel, w));
         // Only the windows the plan reports: Claude Ultra has no five-hour
         // window, and a weekly-only Codex plan has no second one. Labels follow
-        // the reported window length (a Codex weekly primary reads `7d`).
+        // custom labels (e.g. Pro 24h / Flash 24h) or the reported window length.
         if (
           quotaWindowApplies(q.fiveHour) &&
           (m.providerId !== 'codex' || quotaWindowHasData(q.fiveHour))
         ) {
-          lines.push(
-            quotaBarLine(
-              quotaWindowShortLabel(q.fiveHour.windowMs, '5h'),
-              q.fiveHour.utilization,
-              q.projectedFiveHour,
-            ),
-          );
+          const fiveLabel =
+            q.fiveHourLabel && m.providerId !== 'claude-code'
+              ? q.fiveHourLabel
+              : quotaWindowShortLabel(q.fiveHour.windowMs, '5h');
+          lines.push(quotaBarLine(fiveLabel, q.fiveHour.utilization, q.projectedFiveHour));
         }
         if (
           quotaWindowApplies(q.sevenDay) &&
           (m.providerId !== 'codex' || quotaWindowHasData(q.sevenDay))
         ) {
-          lines.push(
-            quotaBarLine(
-              quotaWindowShortLabel(q.sevenDay.windowMs, '7d'),
-              q.sevenDay.utilization,
-              q.projectedSevenDay,
-            ),
-          );
+          const sevenLabel =
+            q.sevenDayLabel && m.providerId !== 'claude-code'
+              ? q.sevenDayLabel
+              : quotaWindowShortLabel(q.sevenDay.windowMs, '7d');
+          lines.push(quotaBarLine(sevenLabel, q.sevenDay.utilization, q.projectedSevenDay));
         }
         for (const row of extraQuotaRows(q)) {
           const scope = row.scopeModel ?? row.scopeSurface;
           const label = `${quotaWindowShortLabel(row.windowMs, row.group || row.kind)}${scope ? ` ${scope}` : ''}`;
           lines.push(quotaBarLine(label, row.utilization, row.projected));
         }
-        if (!quotaWindowApplies(q.fiveHour) && m.providerId !== 'codex') {
+        if (
+          !quotaWindowApplies(q.fiveHour) &&
+          m.providerId !== 'codex' &&
+          m.providerId !== 'gemini' &&
+          m.providerId !== 'antigravity'
+        ) {
           lines.push(
             `  {grey-fg}no 5-hour limit${q.planLabel ? ` on ${q.planLabel}` : ''}{/grey-fg}`,
           );
         }
-      } else if ((m.providerId === 'claude-code' || m.providerId === 'codex') && m.quota) {
+      } else if (
+        (m.providerId === 'claude-code' ||
+          m.providerId === 'codex' ||
+          m.providerId === 'gemini' ||
+          m.providerId === 'antigravity') &&
+        m.quota
+      ) {
         const descriptor = describeQuotaFailure(m.quota);
         if (descriptor) {
           const severityColor =
@@ -651,6 +665,39 @@ export class SessionsPanel implements SidePanel {
           const quotaTextWidth = Math.max(20, w - 4);
           for (const line of wordWrap(failureText, quotaTextWidth).split('\n')) {
             lines.push(`  {grey-fg}${line}{/grey-fg}`);
+          }
+        }
+      }
+
+      // Secondary quotas (e.g. Gemini CLI / Antigravity alongside Claude/Codex)
+      if (m.secondaryQuotas) {
+        const secondaryEntries = Object.entries(m.secondaryQuotas).filter(
+          ([pid, state]) => pid !== m.providerId && state?.available,
+        );
+        if (secondaryEntries.length > 0) {
+          lines.push('', sectionHeader('Other Subscriptions', w));
+          for (const [pid, sq] of secondaryEntries) {
+            if (!sq) continue;
+            const name =
+              pid === 'gemini'
+                ? 'Gemini'
+                : pid === 'antigravity'
+                  ? 'Antigravity'
+                  : pid === 'codex'
+                    ? 'Codex'
+                    : 'Claude';
+            const parts: string[] = [];
+            if (quotaWindowApplies(sq.fiveHour)) {
+              const l = sq.fiveHourLabel ?? quotaWindowShortLabel(sq.fiveHour.windowMs, '5h');
+              parts.push(`${l} ${Math.round(sq.fiveHour.utilization)}%`);
+            }
+            if (quotaWindowApplies(sq.sevenDay)) {
+              const l = sq.sevenDayLabel ?? quotaWindowShortLabel(sq.sevenDay.windowMs, '7d');
+              parts.push(`${l} ${Math.round(sq.sevenDay.utilization)}%`);
+            }
+            if (parts.length > 0) {
+              lines.push(`  {bold}${name}{/bold}  ${parts.join('  {grey-fg}·{/grey-fg}  ')}`);
+            }
           }
         }
       }

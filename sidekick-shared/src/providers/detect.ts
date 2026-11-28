@@ -7,7 +7,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import type { ProviderId } from './types';
+import { getAntigravityBrainDirs } from '../antigravityPaths';
 import { getCodexMonitoringHomes } from '../codexPaths';
+import { getGeminiMonitoringHomes } from '../geminiPaths';
 import { getOpenCodeDataDir } from './openCode';
 import { getClaudeProjectsDir } from '../claudePaths';
 
@@ -127,15 +129,45 @@ function getCodexActivityMtime(): number {
   return latest;
 }
 
+function getGeminiActivityMtime(geminiHomes: string[]): number {
+  let latest = 0;
+  for (const geminiHome of geminiHomes) {
+    const tmpMtime = getMostRecentFileMtime(
+      path.join(geminiHome, 'tmp'),
+      (filePath) => /^session-.*\.(?:jsonl|json)$/i.test(path.basename(filePath)),
+      3,
+    );
+    if (tmpMtime > latest) latest = tmpMtime;
+  }
+  return latest;
+}
+
+function getAntigravityActivityMtime(brainDirs: string[]): number {
+  let latest = 0;
+  for (const brainDir of brainDirs) {
+    const mtime = getMostRecentFileMtime(
+      brainDir,
+      (filePath) => path.basename(filePath) === 'transcript.jsonl',
+      4,
+    );
+    if (mtime > latest) latest = mtime;
+  }
+  return latest;
+}
+
 function getProviderPaths() {
   const claudeBase = getClaudeProjectsDir();
   const openCodeDataDir = getOpenCodeDataDir();
   const codexHomes = getCodexHomes();
+  const geminiHomes = getGeminiMonitoringHomes();
+  const antigravityBrainDirs = getAntigravityBrainDirs();
   return {
     claudeBase,
     openCodeDbPath: path.join(openCodeDataDir, 'opencode.db'),
     openCodeStorageDir: path.join(openCodeDataDir, 'storage'),
     codexHomes,
+    geminiHomes,
+    antigravityBrainDirs,
   };
 }
 
@@ -161,18 +193,35 @@ function rankDetectedProviders(now: number = Date.now()): ProviderId[] {
     return detectionCache.ranked;
   }
 
-  const { claudeBase, openCodeDbPath, openCodeStorageDir, codexHomes } = getProviderPaths();
+  const {
+    claudeBase,
+    openCodeDbPath,
+    openCodeStorageDir,
+    codexHomes,
+    geminiHomes,
+    antigravityBrainDirs,
+  } = getProviderPaths();
 
   const hasClaude = fs.existsSync(claudeBase);
   const hasOpenCode = fs.existsSync(openCodeStorageDir) || fs.existsSync(openCodeDbPath);
   const hasCodex = codexHomes.some(
     (codexHome) => fs.existsSync(path.join(codexHome, 'sessions')) || hasCodexStateDb(codexHome),
   );
+  const hasGemini = geminiHomes.some((geminiHome) => fs.existsSync(path.join(geminiHome, 'tmp')));
+  const hasAntigravity = antigravityBrainDirs.some((brainDir) => fs.existsSync(brainDir));
 
   const available: Array<{ id: ProviderId; mtime: number }> = [];
   if (hasClaude) available.push({ id: 'claude-code', mtime: getClaudeActivityMtime(claudeBase) });
   if (hasOpenCode) available.push({ id: 'opencode', mtime: getOpenCodeActivityMtime() });
   if (hasCodex) available.push({ id: 'codex', mtime: getCodexActivityMtime() });
+  if (hasGemini) {
+    const mtime = getGeminiActivityMtime(geminiHomes);
+    if (mtime > 0) available.push({ id: 'gemini', mtime });
+  }
+  if (hasAntigravity) {
+    const mtime = getAntigravityActivityMtime(antigravityBrainDirs);
+    if (mtime > 0) available.push({ id: 'antigravity', mtime });
+  }
 
   available.sort((a, b) => b.mtime - a.mtime);
   const ranked = available.map((a) => a.id);

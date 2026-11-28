@@ -1,6 +1,6 @@
 import type { ProviderStatusState } from './ProviderStatusService';
 
-export type DashboardProviderId = 'claude-code' | 'opencode' | 'codex';
+export type DashboardProviderId = 'claude-code' | 'opencode' | 'codex' | 'gemini' | 'antigravity';
 
 export interface ProviderStatusScopeResult {
   providerStatus: ProviderStatusState | null;

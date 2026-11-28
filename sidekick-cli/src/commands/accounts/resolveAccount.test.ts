@@ -59,6 +59,10 @@ describe('resolveAccount', () => {
     expect(parseProviderFilter('claude')).toEqual({ provider: 'claude-code' });
     expect(parseProviderFilter('Codex')).toEqual({ provider: 'codex' });
     expect(parseProviderFilter('opencode').error).toMatch(/not supported/);
-    expect(parseProviderFilter('gemini').error).toMatch(/Unknown provider/);
+    expect(parseProviderFilter('gemini')).toEqual({ provider: 'gemini' });
+    expect(parseProviderFilter('gemini-cli')).toEqual({ provider: 'gemini' });
+    expect(parseProviderFilter('antigravity').error).toMatch(/OS keychain/);
+    expect(parseProviderFilter('agy').error).toMatch(/OS keychain/);
+    expect(parseProviderFilter('bogus').error).toMatch(/Unknown provider/);
   });
 });

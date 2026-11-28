@@ -36,6 +36,8 @@ interface QuotaHistoryPayload {
   providers: {
     claude?: { cells: QuotaHistoryDailyCell[] };
     codex?: { cells: QuotaHistoryDailyCell[] };
+    gemini?: { cells: QuotaHistoryDailyCell[] };
+    antigravity?: { cells: QuotaHistoryDailyCell[] };
     zai?: { cells: QuotaHistoryDailyCell[] };
   };
   generatedAt: string;
@@ -210,10 +212,12 @@ function parseProviderFilter(value: unknown): QuotaHistoryRuntimeProvider | 'aut
   const lower = value.toLowerCase();
   if (lower === 'claude' || lower === 'claude-code') return 'claude';
   if (lower === 'codex') return 'codex';
+  if (lower === 'gemini' || lower === 'gemini-cli') return 'gemini';
+  if (lower === 'antigravity' || lower === 'agy') return 'antigravity';
   if (lower === 'zai' || lower === 'z.ai') return 'zai';
   if (lower === 'auto' || lower === 'all') return 'auto';
   throw new Error(
-    `--provider ${value} has no quota history. Use claude, codex, zai, or all (the default).`,
+    `--provider ${value} has no quota history. Use claude, codex, gemini, antigravity, zai, or all (the default).`,
   );
 }
 
@@ -287,7 +291,9 @@ export async function quotaHistoryAction(
   const to = new Date(toMs).toISOString();
 
   const wanted: QuotaHistoryRuntimeProvider[] =
-    providerFilter === 'auto' ? ['claude', 'codex', 'zai'] : [providerFilter];
+    providerFilter === 'auto'
+      ? ['claude', 'codex', 'gemini', 'antigravity', 'zai']
+      : [providerFilter];
 
   // The default five-hour heatmap is all zeros on a plan without a five-hour
   // limit (Claude Ultra); show the seven-day window unless --window was given.
@@ -327,6 +333,8 @@ export async function quotaHistoryAction(
     providers: {
       ...(providerCells.claude ? { claude: { cells: providerCells.claude } } : {}),
       ...(providerCells.codex ? { codex: { cells: providerCells.codex } } : {}),
+      ...(providerCells.gemini ? { gemini: { cells: providerCells.gemini } } : {}),
+      ...(providerCells.antigravity ? { antigravity: { cells: providerCells.antigravity } } : {}),
       ...(providerCells.zai ? { zai: { cells: providerCells.zai } } : {}),
     },
     generatedAt: new Date().toISOString(),
@@ -340,9 +348,20 @@ export async function quotaHistoryAction(
   const sections: string[] = [];
   const claudeHasData = (payload.providers.claude?.cells ?? []).some((c) => c.samples > 0);
   const codexHasData = (payload.providers.codex?.cells ?? []).some((c) => c.samples > 0);
+  const geminiHasData = (payload.providers.gemini?.cells ?? []).some((c) => c.samples > 0);
+  const antigravityHasData = (payload.providers.antigravity?.cells ?? []).some(
+    (c) => c.samples > 0,
+  );
   const zaiHasData = (payload.providers.zai?.cells ?? []).some((c) => c.samples > 0);
 
-  if (providerFilter === 'auto' && !claudeHasData && !codexHasData && !zaiHasData) {
+  if (
+    providerFilter === 'auto' &&
+    !claudeHasData &&
+    !codexHasData &&
+    !geminiHasData &&
+    !antigravityHasData &&
+    !zaiHasData
+  ) {
     // An empty window is not an empty history: say which one it is.
     const longest = 26;
     const olderExists =
@@ -370,7 +389,7 @@ export async function quotaHistoryAction(
         chalk.dim(
           olderExists
             ? `Older samples exist; try --weeks ${longest}.`
-            : `Run a Claude Max, Codex, or z.ai/OpenCode session in this workspace, or override with --workspace <path>.`,
+            : `Run a Claude Max, Codex, Gemini CLI, Antigravity, or z.ai/OpenCode session in this workspace, or override with --workspace <path>.`,
         ) +
         '\n',
     );
@@ -382,6 +401,12 @@ export async function quotaHistoryAction(
   }
   if (payload.providers.codex && (providerFilter !== 'auto' || codexHasData)) {
     sections.push(renderProviderHeatmap('Codex', payload.providers.codex.cells, weeks));
+  }
+  if (payload.providers.gemini && (providerFilter !== 'auto' || geminiHasData)) {
+    sections.push(renderProviderHeatmap('Gemini CLI', payload.providers.gemini.cells, weeks));
+  }
+  if (payload.providers.antigravity && (providerFilter !== 'auto' || antigravityHasData)) {
+    sections.push(renderProviderHeatmap('Antigravity', payload.providers.antigravity.cells, weeks));
   }
   if (payload.providers.zai && (providerFilter !== 'auto' || zaiHasData)) {
     sections.push(renderProviderHeatmap('z.ai', payload.providers.zai.cells, weeks));

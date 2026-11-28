@@ -92,7 +92,7 @@ const accountIdentityMetadataSchema = z.object({
   email: z.string().optional(),
   workspaceId: z.string().optional(),
   planType: z.string().optional(),
-  authMode: z.enum(['chatgpt', 'api-key', 'unknown']).optional(),
+  authMode: z.enum(['chatgpt', 'api-key', 'oauth', 'unknown']).optional(),
   origin: z.enum(['login', 'manual', 'live-sync', 'migration']).optional(),
 }) satisfies z.ZodType<AccountIdentityMetadata>;
 
@@ -111,9 +111,11 @@ export const savedAccountProfileSchema = z.object({
 export const listAllAccountsResultSchema = z.object({
   claude: z.array(accountEntrySchema),
   codex: z.array(savedAccountProfileSchema),
+  gemini: z.array(savedAccountProfileSchema).optional(),
   activeByProvider: z.object({
     'claude-code': z.string().nullable(),
     codex: z.string().nullable(),
+    gemini: z.string().nullable(),
   }),
 }) satisfies z.ZodType<ListAllAccountsResult>;
 
@@ -186,6 +188,7 @@ export const accountConsumerKindSchema = z.enum([
   'claude-desktop',
   'codex-cli',
   'codex-app',
+  'gemini-cli',
   'vscode-extension-host',
 ]);
 
@@ -236,6 +239,7 @@ export const providerSyncReportSchema = z.object({
 export const syncReportSchema = z.object({
   claude: providerSyncReportSchema,
   codex: providerSyncReportSchema,
+  gemini: providerSyncReportSchema.optional(),
   ranAt: z.number(),
   reason: z.enum(['startup', 'watch', 'poll', 'pre-switch', 'manual']),
 }) satisfies z.ZodType<SyncReport>;
@@ -250,7 +254,7 @@ export const accountLaunchEnvSchema = z.object({
   home: z.string(),
   env: z.record(z.string(), z.string()),
   envUnset: z.array(z.string()),
-  command: z.enum(['claude', 'codex']),
+  command: z.enum(['claude', 'codex', 'gemini']),
   health: accountHealthSchema,
   warnings: z.array(z.string()),
   error: z.string().optional(),

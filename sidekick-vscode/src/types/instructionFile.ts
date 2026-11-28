@@ -13,7 +13,7 @@
  */
 
 /** Supported instruction file names. */
-export type InstructionFileName = 'CLAUDE.md' | 'AGENTS.md';
+export type InstructionFileName = 'CLAUDE.md' | 'AGENTS.md' | 'GEMINI.md';
 
 /**
  * Describes which instruction file to target for a given provider.
@@ -40,7 +40,7 @@ export interface InstructionFileTarget {
  * @returns The instruction file target configuration
  */
 export function resolveInstructionTarget(
-  providerId: 'claude-code' | 'opencode' | 'codex',
+  providerId: 'claude-code' | 'opencode' | 'codex' | 'gemini' | 'antigravity',
 ): InstructionFileTarget {
   switch (providerId) {
     case 'claude-code':
@@ -72,6 +72,26 @@ export function resolveInstructionTarget(
         tip: 'Codex reads AGENTS.md for project-specific agent instructions.',
         notFoundMessage: 'No AGENTS.md found. Ask Codex to create one, or run: touch AGENTS.md',
         docsUrl: 'https://github.com/openai/codex',
+      };
+
+    case 'gemini':
+      return {
+        primaryFile: 'GEMINI.md',
+        secondaryFile: 'AGENTS.md',
+        displayName: 'GEMINI.md',
+        tip: 'Gemini CLI reads GEMINI.md for project-specific instructions.',
+        notFoundMessage: 'No GEMINI.md found. Create one with: touch GEMINI.md',
+        docsUrl: 'https://github.com/google-gemini/gemini-cli',
+      };
+
+    case 'antigravity':
+      return {
+        primaryFile: 'AGENTS.md',
+        secondaryFile: 'GEMINI.md',
+        displayName: 'AGENTS.md',
+        tip: 'Antigravity reads AGENTS.md and GEMINI.md for workspace instructions.',
+        notFoundMessage: 'No AGENTS.md found. Create one with: touch AGENTS.md',
+        docsUrl: 'https://antigravity.google/docs',
       };
   }
 }

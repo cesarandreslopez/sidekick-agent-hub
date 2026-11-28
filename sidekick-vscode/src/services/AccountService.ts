@@ -23,6 +23,12 @@ import {
   listCodexAccounts,
   getActiveCodexAccount,
   resolveActiveCodexAccount,
+  addCurrentGeminiAccount,
+  switchToGeminiAccount,
+  removeGeminiAccount,
+  listGeminiAccounts,
+  getActiveGeminiAccount,
+  resolveActiveGeminiAccount,
   spawnAccountLogin,
   listAllAccounts as listAllManagedAccounts,
   listAccountsWithHealth,
@@ -70,19 +76,23 @@ export class AccountService implements vscode.Disposable {
   private lastKnownActiveIds: Record<AccountProviderId, string | null> = {
     'claude-code': null,
     codex: null,
+    gemini: null,
   };
   private undoTokens: Record<AccountProviderId, string | undefined> = {
     'claude-code': undefined,
     codex: undefined,
+    gemini: undefined,
   };
 
   constructor() {
     // Self-heal the saved active pointer to the live login before snapshotting ids.
     resolveActiveClaudeAccount();
     resolveActiveCodexAccount();
+    resolveActiveGeminiAccount();
     this.lastKnownActiveIds['claude-code'] =
       getActiveClaudeAccount()?.uuid ?? readActiveClaudeAccount()?.uuid ?? null;
     this.lastKnownActiveIds.codex = getActiveCodexAccount()?.id ?? null;
+    this.lastKnownActiveIds.gemini = getActiveGeminiAccount()?.id ?? null;
     this.startWatching();
     void this.updateUndoContext();
   }
@@ -103,20 +113,26 @@ export class AccountService implements vscode.Disposable {
   }
 
   listAccounts(providerId: 'claude-code'): AccountEntry[];
-  listAccounts(providerId: 'codex'): SavedAccountProfile[];
+  listAccounts(providerId: 'codex' | 'gemini'): SavedAccountProfile[];
   listAccounts(providerId: AccountProviderId): ManagedAccount[];
   listAccounts(providerId: AccountProviderId): ManagedAccount[] {
-    return providerId === 'claude-code' ? listClaudeAccounts() : listCodexAccounts();
+    if (providerId === 'claude-code') return listClaudeAccounts();
+    if (providerId === 'gemini') return listGeminiAccounts();
+    return listCodexAccounts();
   }
 
   getActiveAccount(providerId: 'claude-code'): AccountEntry | null;
-  getActiveAccount(providerId: 'codex'): SavedAccountProfile | null;
+  getActiveAccount(providerId: 'codex' | 'gemini'): SavedAccountProfile | null;
   getActiveAccount(providerId: AccountProviderId): ManagedAccount | null;
   getActiveAccount(providerId: AccountProviderId): ManagedAccount | null {
     // Self-heal to the live login first, then return the (now-correct) saved profile.
     if (providerId === 'claude-code') {
       resolveActiveClaudeAccount();
       return getActiveClaudeAccount();
+    }
+    if (providerId === 'gemini') {
+      resolveActiveGeminiAccount();
+      return getActiveGeminiAccount();
     }
     resolveActiveCodexAccount();
     return getActiveCodexAccount();
@@ -147,7 +163,9 @@ export class AccountService implements vscode.Disposable {
     const result =
       providerId === 'claude-code'
         ? addCurrentClaudeAccount(label)
-        : await prepareCodexAccountAsync(label ?? '');
+        : providerId === 'gemini'
+          ? addCurrentGeminiAccount(label)
+          : await prepareCodexAccountAsync(label ?? '');
 
     if (result.success) this.refresh();
     return result;
@@ -194,7 +212,9 @@ export class AccountService implements vscode.Disposable {
     const result =
       providerId === 'claude-code'
         ? await switchToClaudeAccountAsync(accountId)
-        : await switchToCodexAccountAsync(accountId);
+        : providerId === 'gemini'
+          ? switchToGeminiAccount(accountId)
+          : await switchToCodexAccountAsync(accountId);
     if (result.success) {
       if (result.undoToken) this.undoTokens[providerId] = result.undoToken;
       this.refresh();
@@ -204,13 +224,15 @@ export class AccountService implements vscode.Disposable {
   }
 
   canUndo(providerId?: AccountProviderId): boolean {
-    const providers: AccountProviderId[] = providerId ? [providerId] : ['claude-code', 'codex'];
+    const providers: AccountProviderId[] = providerId
+      ? [providerId]
+      : ['claude-code', 'codex', 'gemini'];
     return providers.some((provider) => getLastSwitch(provider) !== null);
   }
 
   /** Provider whose last switch would be undone (the most recent record). */
   undoProvider(): AccountProviderId | null {
-    const records = (['claude-code', 'codex'] as const)
+    const records = (['claude-code', 'codex', 'gemini'] as const)
       .map((provider) => ({ provider, record: getLastSwitch(provider) }))
       .filter((entry) => entry.record !== null)
       .sort((a, b) => Date.parse(b.record!.at) - Date.parse(a.record!.at));
@@ -231,7 +253,11 @@ export class AccountService implements vscode.Disposable {
 
   removeAccount(providerId: AccountProviderId, accountId: string): AccountManagerResult {
     const result =
-      providerId === 'claude-code' ? removeClaudeAccount(accountId) : removeCodexAccount(accountId);
+      providerId === 'claude-code'
+        ? removeClaudeAccount(accountId)
+        : providerId === 'gemini'
+          ? removeGeminiAccount(accountId)
+          : removeCodexAccount(accountId);
     if (result.success) {
       this.refresh();
       this._onAccountsUpdated.fire();
@@ -262,12 +288,14 @@ export class AccountService implements vscode.Disposable {
     // so an external `claude /login` / `codex login` is detected as a change.
     resolveActiveClaudeAccount();
     resolveActiveCodexAccount();
+    resolveActiveGeminiAccount();
     const currentIds: Record<AccountProviderId, string | null> = {
       'claude-code': getActiveClaudeAccount()?.uuid ?? readActiveClaudeAccount()?.uuid ?? null,
       codex: getActiveCodexAccount()?.id ?? null,
+      gemini: getActiveGeminiAccount()?.id ?? null,
     };
 
-    for (const providerId of ['claude-code', 'codex'] as const) {
+    for (const providerId of ['claude-code', 'codex', 'gemini'] as const) {
       if (currentIds[providerId] !== this.lastKnownActiveIds[providerId]) {
         this.lastKnownActiveIds[providerId] = currentIds[providerId];
         this._onAccountChange.fire(providerId);

@@ -9,28 +9,44 @@ import {
   quotaWindowShortLabel,
 } from '../quota';
 import { estimateTimeToQuota } from './BurnRateCalculator';
+import type { AntigravityStatuslinePayload } from './antigravityStatuslinePayload';
 import type { ClaudeStatuslinePayload } from './claudeStatuslinePayload';
 
 export interface StatuslineInput {
   accounts: ActiveAccountStatus;
   claudeQuota?: QuotaState | null;
   codexQuota?: QuotaState | null;
+  geminiQuota?: QuotaState | null;
+  antigravityQuota?: QuotaState | null;
   /**
    * The document Claude Code piped to the status-line command, when running
    * as one. Adds context usage, session cost, and prompt-cache hit rate.
    */
   live?: ClaudeStatuslinePayload | null;
+  /**
+   * The document Antigravity CLI (`agy`) piped to the status-line command,
+   * when running as one. Takes display precedence over cached Claude/Codex
+   * snapshots because the caller is inside an active `agy` session.
+   */
+  antigravityLive?: AntigravityStatuslinePayload | null;
   now?: Date;
 }
 
 export interface StatuslineSelection {
-  providerId: 'claude-code' | 'codex';
+  providerId: 'claude-code' | 'codex' | 'gemini' | 'antigravity';
   accountId?: string;
   accountLabel: string;
   quota: QuotaState | null;
 }
 
 export function selectStatuslineAccount(input: StatuslineInput): StatuslineSelection | null {
+  if (input.antigravityLive) {
+    return {
+      providerId: 'antigravity',
+      accountLabel: 'agy',
+      quota: input.antigravityQuota ?? null,
+    };
+  }
   if (input.accounts.claude.present) {
     return {
       providerId: 'claude-code',
@@ -45,6 +61,21 @@ export function selectStatuslineAccount(input: StatuslineInput): StatuslineSelec
       accountId: input.accounts.codex.accountId,
       accountLabel: input.accounts.codex.label ?? input.accounts.codex.email ?? 'codex',
       quota: input.codexQuota ?? null,
+    };
+  }
+  if (input.accounts.gemini?.present) {
+    return {
+      providerId: 'gemini',
+      accountId: input.accounts.gemini.accountId,
+      accountLabel: input.accounts.gemini.label ?? input.accounts.gemini.email ?? 'gemini',
+      quota: input.geminiQuota ?? null,
+    };
+  }
+  if (input.antigravityQuota?.available) {
+    return {
+      providerId: 'antigravity',
+      accountLabel: 'agy',
+      quota: input.antigravityQuota,
     };
   }
   return null;
@@ -75,7 +106,9 @@ export function formatStatusline(input: StatuslineInput): string {
         }
       : null);
   const now = input.now ?? new Date();
-  const liveSegments = formatLiveSegments(input.live);
+  const liveSegments = input.antigravityLive
+    ? formatAntigravityLiveSegments(input.antigravityLive)
+    : formatLiveSegments(input.live);
   if (!selected) return joinSegments(['acct:none', 'quota unavailable', ...liveSegments]);
   const account = compactLabel(selected.accountLabel);
   const quota = selected.quota;
@@ -83,8 +116,34 @@ export function formatStatusline(input: StatuslineInput): string {
     return joinSegments([`acct:${account}`, 'quota unavailable', ...liveSegments]);
   }
 
-  const first = describeWindow(quota.fiveHour, '5h', FIVE_HOUR_WINDOW_MS);
-  const second = describeWindow(quota.sevenDay, '7d', SEVEN_DAY_WINDOW_MS);
+  const firstFallback =
+    selected.providerId === 'gemini'
+      ? compactWindowName(quota.fiveHourLabel, 'Pro')
+      : selected.providerId === 'antigravity'
+        ? compactWindowName(quota.fiveHourLabel, '5h')
+        : '5h';
+  const secondFallback =
+    selected.providerId === 'gemini'
+      ? compactWindowName(quota.sevenDayLabel, 'Flash')
+      : selected.providerId === 'antigravity'
+        ? compactWindowName(quota.sevenDayLabel, '7d')
+        : '7d';
+  const first =
+    selected.providerId === 'gemini'
+      ? {
+          label: firstFallback,
+          window: quota.fiveHour,
+          windowMs: quota.fiveHour.windowMs ?? 24 * 3_600_000,
+        }
+      : describeWindow(quota.fiveHour, firstFallback, FIVE_HOUR_WINDOW_MS);
+  const second =
+    selected.providerId === 'gemini'
+      ? {
+          label: secondFallback,
+          window: quota.sevenDay,
+          windowMs: quota.sevenDay.windowMs ?? 24 * 3_600_000,
+        }
+      : describeWindow(quota.sevenDay, secondFallback, SEVEN_DAY_WINDOW_MS);
   // Lead with the first window whenever the plan has it (even idle); fall back
   // to the second window when the first does not exist for this plan.
   const leadWithFirst = quotaWindowApplies(quota.fiveHour) || !quotaWindowHasData(quota.sevenDay);
@@ -119,6 +178,24 @@ function formatLeadSegment(lead: DescribedWindow, now: Date): string {
   const percent = `${lead.label} ${Math.round(clampPercent(lead.window.utilization))}%`;
   const reset = formatReset(lead.window.resetsAt, now);
   return reset ? `${percent} resets ${reset}` : percent;
+}
+
+function compactWindowName(label: string | undefined, fallback: string): string {
+  if (!label) return fallback;
+  const cleaned = label.replace(/\s*\(24h\)\s*$/i, '').trim();
+  if (!cleaned) return fallback;
+  if (/^5-?hour$/i.test(cleaned)) return '5h';
+  if (/^(7-?day|weekly)$/i.test(cleaned)) return '7d';
+  return cleaned;
+}
+
+function formatAntigravityLiveSegments(live: AntigravityStatuslinePayload): string[] {
+  const segments: string[] = [];
+  const context = live.contextWindow?.usedPercentage;
+  if (typeof context === 'number') segments.push(`ctx ${Math.round(clampPercent(context))}%`);
+  const cost = live.cost?.totalCostUsd;
+  if (typeof cost === 'number' && cost > 0) segments.push(`$${formatCost(cost)}`);
+  return segments;
 }
 
 function formatLiveSegments(live: ClaudeStatuslinePayload | null | undefined): string[] {

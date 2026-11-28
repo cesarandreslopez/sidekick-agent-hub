@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fetchProviderServiceStatus } from './providerServiceStatus';
-import { ACCOUNT_PROVIDER_IDS } from './providerIds';
+import { SERVICE_STATUS_PROVIDER_IDS } from './providerServiceStatusTypes';
 
 const checkedAt = '2026-09-09T12:00:00.000Z';
 const updatedAt = '2026-09-01T08:00:00Z';
@@ -30,7 +30,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe.each(ACCOUNT_PROVIDER_IDS)('fetchProviderServiceStatus: %s', (provider) => {
+describe.each(SERVICE_STATUS_PROVIDER_IDS)('fetchProviderServiceStatus: %s', (provider) => {
   it('observes operational status with components and independent timestamps', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(checkedAt);

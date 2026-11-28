@@ -43,7 +43,7 @@ export interface ExtractedPlanStep {
 export interface ExtractedPlan {
   title: string;
   steps: ExtractedPlanStep[];
-  source: 'claude-code' | 'opencode' | 'codex';
+  source: 'claude-code' | 'opencode' | 'codex' | 'gemini' | 'antigravity';
   rawMarkdown?: string;
 }
 
@@ -285,7 +285,9 @@ export class PlanExtractor {
     return false;
   }
 
-  private getSource(event: FollowEvent): 'claude-code' | 'opencode' | 'codex' {
+  private getSource(
+    event: FollowEvent,
+  ): 'claude-code' | 'opencode' | 'codex' | 'gemini' | 'antigravity' {
     if (event.providerId === 'opencode') return 'opencode';
     if (event.providerId === 'codex') return 'codex';
     return 'claude-code';
@@ -358,7 +360,7 @@ export class PlanExtractor {
 
   private extractFromMarkdown(
     markdown: string,
-    source: 'claude-code' | 'opencode' | 'codex',
+    source: 'claude-code' | 'opencode' | 'codex' | 'gemini' | 'antigravity',
   ): boolean {
     const parsed = parsePlanMarkdown(markdown);
 

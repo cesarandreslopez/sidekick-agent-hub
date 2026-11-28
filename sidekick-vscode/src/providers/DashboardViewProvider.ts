@@ -88,9 +88,12 @@ import {
   type AttributionCategory,
 } from '../utils/themePalette';
 import {
+  AntigravityProvider,
   BILLING_BLOCK_DURATION_MS,
   ClaudeCodeProvider,
   CodexProvider,
+  GeminiProvider,
+  GeminiQuotaWatcher,
   OpenCodeProvider,
   billingBlockToStateFile,
   collectUsageEvents,
@@ -98,7 +101,10 @@ import {
   describeQuotaFailure,
   findActiveBillingBlock,
   getActiveAccountStatus,
+  hasGeminiOauthCredentials,
+  isAntigravityInstalled,
   quotaToStateFile,
+  resolveAntigravityQuota,
   writeStateFile,
   formatDurationMs,
   readQuotaHistoryDailyBuckets,
@@ -307,7 +313,9 @@ export class DashboardViewProvider implements vscode.WebviewViewProvider, vscode
   /** Shared providers used only to read usage for the billing block, keyed by id. */
   private readonly _usageProviders = new Map<string, SessionProviderBase>();
   /** Latest quota sample per provider, keyed by the sample's origin (for `state.json`). */
+  /** Latest quota sample per provider, used for state.json and cross-provider switcher. */
   private _lastQuotaByProvider = new Map<QuotaProviderId, DashboardQuotaState>();
+  private _geminiQuotaWatcher: GeminiQuotaWatcher | null = null;
   /** Last billing block computed, for the public state file. */
   private _lastBillingBlock: BillingBlock | null = null;
 
@@ -482,6 +490,13 @@ export class DashboardViewProvider implements vscode.WebviewViewProvider, vscode
       this._sessionMonitor.onQuotaUpdate((quota) => this._handleQuotaUpdate(quota)),
     );
 
+    // Optional Gemini CLI background quota watcher (dormant unless credentials exist)
+    this._geminiQuotaWatcher = new GeminiQuotaWatcher();
+    this._disposables.push(
+      this._geminiQuotaWatcher,
+      this._geminiQuotaWatcher.onUpdate((quota) => this._handleQuotaUpdate(quota)),
+    );
+
     // Subscribe to notification persistence changes
     if (this._notificationPersistence) {
       this._disposables.push(
@@ -568,6 +583,7 @@ export class DashboardViewProvider implements vscode.WebviewViewProvider, vscode
         } else {
           // Stop quota + status refresh when hidden to save resources
           this._quotaService?.stopRefresh();
+          this._geminiQuotaWatcher?.stop();
           this._providerStatusService?.stopRefresh();
           this._peakHoursService?.stopRefresh();
           this._stopBurnRateTicker();
@@ -583,6 +599,7 @@ export class DashboardViewProvider implements vscode.WebviewViewProvider, vscode
           this._view = undefined;
           this._webviewReady = false;
           this._quotaService?.stopRefresh();
+          this._geminiQuotaWatcher?.stop();
           this._providerStatusService?.stopRefresh();
           this._peakHoursService?.stopRefresh();
           this._stopBurnRateTicker();
@@ -1933,53 +1950,97 @@ export class DashboardViewProvider implements vscode.WebviewViewProvider, vscode
   private _handleQuotaUpdate(quota: DashboardQuotaState): void {
     const quotaFailure = describeQuotaFailure(quota) ?? undefined;
     const origin = this._quotaOrigin(quota);
-    // Every provider's latest sample is kept for state.json; only the one the
-    // session provider's card describes is drawn and alerted on. Otherwise a
-    // Claude poll lands on the Codex card as "Primary/Secondary", and a
-    // signed-out Claude account raises its alert under Codex.
+    // Every provider's latest sample is kept for state.json and the optional
+    // cross-provider quota switcher; only the active provider's card is drawn
+    // directly and alerted on by default.
     this._lastQuotaByProvider.set(origin, quota);
-    if (origin === this._expectedQuotaOrigin()) {
+    const expected = this._expectedQuotaOrigin();
+    if (origin === expected) {
       this._postMessage({ type: 'updateQuota', quota, quotaFailure });
       this._maybeEmitQuotaAlert(quota, quotaFailure);
     }
+    this._postQuotaMap();
     void this._sendQuotaHistory();
     this._writeStateFile();
+  }
+
+  /** Push all known per-provider quotas so the webview can show switcher pills when 2+ exist. */
+  private _postQuotaMap(): void {
+    const expected = this._expectedQuotaOrigin();
+    const quotas: Partial<
+      Record<QuotaProviderId, { quota: DashboardQuotaState; quotaFailure?: QuotaFailureDisplay }>
+    > = {};
+    for (const [providerId, sample] of this._lastQuotaByProvider.entries()) {
+      if (sample.available || providerId === expected) {
+        quotas[providerId] = {
+          quota: sample,
+          quotaFailure: describeQuotaFailure(sample) ?? undefined,
+        };
+      }
+    }
+    this._postMessage({ type: 'updateQuotaMap', quotas });
   }
 
   /** The quota origin the session provider's card shows (OpenCode shows z.ai). */
   private _expectedQuotaOrigin(): QuotaProviderId {
     const id = this._sessionMonitor.getProvider().id;
-    return id === 'codex' ? 'codex' : id === 'opencode' ? 'zai' : 'claude-code';
+    if (id === 'codex') return 'codex';
+    if (id === 'opencode') return 'zai';
+    if (id === 'gemini') return 'gemini';
+    if (id === 'antigravity') return 'antigravity';
+    return 'claude-code';
   }
 
   /**
-   * Runs the Claude subscription poller only while the view is visible and the
-   * session provider is Claude Code; its samples describe nothing else.
+   * Runs the Claude subscription poller when visible under Claude Code, and the
+   * Gemini watcher when visible under Gemini CLI or when Gemini credentials exist.
+   * Also reads any local Antigravity status-line snapshot (zero network).
    */
   private _syncQuotaRefresh(): void {
-    if (!this._quotaService) return;
-    if (this._view?.visible && this._sessionMonitor.getProvider().id === 'claude-code') {
-      this._quotaService.startRefresh();
-    } else {
-      this._quotaService.stopRefresh();
+    const activeId = this._sessionMonitor.getProvider().id;
+    const visible = Boolean(this._view?.visible);
+    if (this._quotaService) {
+      if (visible && activeId === 'claude-code') {
+        this._quotaService.startRefresh();
+      } else {
+        this._quotaService.stopRefresh();
+      }
+    }
+    if (this._geminiQuotaWatcher) {
+      if (visible && (activeId === 'gemini' || hasGeminiOauthCredentials())) {
+        this._geminiQuotaWatcher.start();
+      } else {
+        this._geminiQuotaWatcher.stop();
+      }
+    }
+    if (visible && (activeId === 'antigravity' || isAntigravityInstalled())) {
+      try {
+        const agQuota = resolveAntigravityQuota();
+        if (agQuota.available || activeId === 'antigravity') {
+          this._lastQuotaByProvider.set('antigravity', agQuota);
+          this._postQuotaMap();
+        }
+      } catch {
+        // Best-effort local snapshot read
+      }
     }
   }
 
   /**
    * The provider a quota sample describes. Samples from the resolver, the
-   * Codex rate limits, z.ai, and `QuotaService` are stamped; an unstamped one
-   * is attributed to the session provider's quota provider.
+   * Codex rate limits, z.ai, Gemini, Antigravity, and `QuotaService` are stamped;
+   * an unstamped one is attributed to the session provider's quota provider.
    */
   private _quotaOrigin(quota: DashboardQuotaState): QuotaProviderId {
     if (quota.providerId) return quota.providerId;
-    return this._sessionMonitor.getProvider().id === 'codex' ? 'codex' : 'claude-code';
+    return this._expectedQuotaOrigin();
   }
 
   /**
    * Public `state.json` for external tools (tmux, menu bars): written on quota
    * updates and on the billing-block tick, only when something changed. Quota
-   * is filed by the provider that produced each sample, and the latest Claude
-   * and Codex samples are kept side by side.
+   * is filed by the provider that produced each sample, keeping Claude, Codex,
+   * Gemini CLI, and Antigravity side by side.
    */
   private _writeStateFile(): void {
     try {
@@ -1992,19 +2053,37 @@ export class DashboardViewProvider implements vscode.WebviewViewProvider, vscode
               id: accounts.codex.accountId ?? null,
               label: accounts.codex.label ?? null,
             }
-          : accounts.claude.present
+          : providerId === 'gemini' && accounts.gemini?.present
             ? {
-                providerId: 'claude-code' as const,
-                id: accounts.claude.accountId ?? null,
-                label: accounts.claude.label ?? null,
+                providerId: 'gemini' as const,
+                id: accounts.gemini.accountId ?? null,
+                label: accounts.gemini.label ?? null,
               }
-            : null;
+            : accounts.claude.present
+              ? {
+                  providerId: 'claude-code' as const,
+                  id: accounts.claude.accountId ?? null,
+                  label: accounts.claude.label ?? null,
+                }
+              : accounts.gemini?.present
+                ? {
+                    providerId: 'gemini' as const,
+                    id: accounts.gemini.accountId ?? null,
+                    label: accounts.gemini.label ?? null,
+                  }
+                : null;
+      const geminiState = quotaToStateFile(this._lastQuotaByProvider.get('gemini') ?? null);
+      const antigravityState = quotaToStateFile(
+        this._lastQuotaByProvider.get('antigravity') ?? null,
+      );
       writeStateFile({
         writer: 'vscode-dashboard',
         account,
         quota: {
           claude: quotaToStateFile(this._lastQuotaByProvider.get('claude-code') ?? null),
           codex: quotaToStateFile(this._lastQuotaByProvider.get('codex') ?? null),
+          ...(geminiState ? { gemini: geminiState } : {}),
+          ...(antigravityState ? { antigravity: antigravityState } : {}),
         },
         context: {
           usedPercentage: this._state.contextUsagePercent,
@@ -2069,9 +2148,13 @@ export class DashboardViewProvider implements vscode.WebviewViewProvider, vscode
         ? new CodexProvider({ includeCompressedRollouts: true })
         : id === 'opencode'
           ? new OpenCodeProvider()
-          : id === 'claude-code'
-            ? new ClaudeCodeProvider()
-            : null;
+          : id === 'gemini'
+            ? new GeminiProvider()
+            : id === 'antigravity'
+              ? new AntigravityProvider()
+              : id === 'claude-code'
+                ? new ClaudeCodeProvider()
+                : null;
     if (created) this._usageProviders.set(id, created);
     return created;
   }
@@ -2144,12 +2227,30 @@ export class DashboardViewProvider implements vscode.WebviewViewProvider, vscode
     try {
       if (provider.id === 'codex') {
         this._handleQuotaUpdate(await resolveQuota({ providerId: 'codex', workspacePath }));
+        this._syncQuotaRefresh();
+        return;
+      }
+
+      if (provider.id === 'gemini') {
+        const geminiQuota = await Promise.resolve(provider.getQuotaFromSession?.() ?? null);
+        this._handleQuotaUpdate(
+          geminiQuota ?? (await resolveQuota({ providerId: 'gemini', workspacePath })),
+        );
+        this._syncQuotaRefresh();
+        return;
+      }
+
+      if (provider.id === 'antigravity') {
+        const agQuota = await Promise.resolve(provider.getQuotaFromSession?.() ?? null);
+        this._handleQuotaUpdate(agQuota ?? resolveAntigravityQuota());
+        this._syncQuotaRefresh();
         return;
       }
 
       const sessionQuota = await Promise.resolve(provider.getQuotaFromSession?.() ?? null);
       if (sessionQuota) {
         this._handleQuotaUpdate(sessionQuota);
+        this._syncQuotaRefresh();
         return;
       }
 
@@ -2210,9 +2311,11 @@ export class DashboardViewProvider implements vscode.WebviewViewProvider, vscode
     const from = new Date(fromMs).toISOString();
     const to = new Date(toMs).toISOString();
     try {
-      const [claude, codex, zai] = await Promise.all([
+      const [claude, codex, gemini, antigravity, zai] = await Promise.all([
         readQuotaHistoryDailyBuckets({ workspaceId, provider: 'claude', from, to }),
         readQuotaHistoryDailyBuckets({ workspaceId, provider: 'codex', from, to }),
+        readQuotaHistoryDailyBuckets({ workspaceId, provider: 'gemini', from, to }),
+        readQuotaHistoryDailyBuckets({ workspaceId, provider: 'antigravity', from, to }),
         readQuotaHistoryDailyBuckets({ workspaceId, provider: 'zai', from, to }),
       ]);
       const toCells = (
@@ -2226,12 +2329,16 @@ export class DashboardViewProvider implements vscode.WebviewViewProvider, vscode
         }));
       const claudeHasData = claude.some((b) => b.samples > 0);
       const codexHasData = codex.some((b) => b.samples > 0);
+      const geminiHasData = gemini.some((b) => b.samples > 0);
+      const antigravityHasData = antigravity.some((b) => b.samples > 0);
       const zaiHasData = zai.some((b) => b.samples > 0);
       const payload: QuotaHistoryPayload = {
         weeks,
         providers: {
           ...(claudeHasData ? { claude: { cells: toCells(claude) } } : {}),
           ...(codexHasData ? { codex: { cells: toCells(codex) } } : {}),
+          ...(geminiHasData ? { gemini: { cells: toCells(gemini) } } : {}),
+          ...(antigravityHasData ? { antigravity: { cells: toCells(antigravity) } } : {}),
           ...(zaiHasData ? { zai: { cells: toCells(zai) } } : {}),
         },
         generatedAt: new Date().toISOString(),
@@ -2250,7 +2357,11 @@ export class DashboardViewProvider implements vscode.WebviewViewProvider, vscode
     // z.ai rides on OpenCode sessions, so an opencode session provider with
     // active z.ai routing also surfaces quota alerts.
     const supportsQuotaAlerts =
-      providerId === 'claude-code' || providerId === 'codex' || providerId === 'opencode';
+      providerId === 'claude-code' ||
+      providerId === 'codex' ||
+      providerId === 'gemini' ||
+      providerId === 'antigravity' ||
+      providerId === 'opencode';
     if (!supportsQuotaAlerts || quota.available || !quotaFailure) {
       this._lastQuotaAlertKey = null;
       return;

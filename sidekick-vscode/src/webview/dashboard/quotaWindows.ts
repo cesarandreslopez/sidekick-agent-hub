@@ -67,6 +67,16 @@ export function quotaSectionTooltip(
 ): string {
   if (providerId === 'codex') return 'Codex CLI rate limits';
   if (quota?.providerId === 'zai') return 'z.ai Coding Plan quota';
+  if (providerId === 'gemini' || quota?.providerId === 'gemini') {
+    return quota?.planLabel
+      ? `Gemini CLI (${quota.planLabel}) 24-hour quota`
+      : 'Gemini CLI 24-hour subscription quota';
+  }
+  if (providerId === 'antigravity' || quota?.providerId === 'antigravity') {
+    return quota?.planLabel
+      ? `Antigravity (${quota.planLabel}) subscription quota`
+      : 'Antigravity subscription quota (from status-line probe)';
+  }
   return quota?.planLabel
     ? `Claude ${quota.planLabel} subscription usage limits`
     : 'Claude subscription usage limits';
@@ -113,7 +123,13 @@ export function renderQuotaExtrasHtml(
         `</div>`,
     );
   }
-  if (!isCodex(quota, providerId) && quota.providerId !== 'zai' && quota.fiveHour.absent) {
+  if (
+    !isCodex(quota, providerId) &&
+    quota.providerId !== 'zai' &&
+    quota.providerId !== 'gemini' &&
+    quota.providerId !== 'antigravity' &&
+    quota.fiveHour.absent
+  ) {
     const plan = quota.planLabel ? ` on ${quota.planLabel}` : '';
     parts.push(`<div class="quota-extra-note">No 5-hour limit${escapeHtml(plan)}</div>`);
   }

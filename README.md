@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>See what your AI coding agents are doing, and what they cost.</b><br>
-  Live monitoring for Claude Code, Codex and OpenCode, in VS Code and in your terminal.
+  Live monitoring for Claude Code, Codex, Gemini CLI, Antigravity, and OpenCode, in VS Code and in your terminal.
 </p>
 
 <p align="center">
@@ -27,7 +27,7 @@ Coding agents work out of sight. Tokens burn in the background, the context wind
 - **What it costs**: tokens, cost, context fill, plan quota and five-hour billing blocks.
 - **What to keep**: tasks, decisions, notes and a handoff for the next session.
 
-Monitoring needs no proxy and no wrapper: keep running `claude`, `codex` or `opencode` the way you do today.
+Monitoring needs no proxy and no wrapper: keep running `claude`, `codex`, `gemini`, `agy`, or `opencode` the way you do today.
 
 ## Install
 
@@ -66,7 +66,7 @@ The **Agent Hub** sidebar holds **Session Analytics** (quota, cost, tokens, cach
 `sidekick dashboard` is a full-screen view with nine panels (Sessions, Tasks, Kanban, Notes, Decisions, Plans, Events, Charts and Map). `sidekick map --follow` draws the live activity map in any terminal split. The one-shot commands work in scripts:
 
 ```bash
-sidekick quota --all          # every provider's quota side by side (Claude, Codex, z.ai)
+sidekick quota --all          # every provider's quota side by side (Claude, Codex, Gemini CLI, Antigravity, z.ai)
 sidekick daily                # usage and cost from session logs (also weekly, monthly, sessions)
 sidekick blocks               # five-hour billing blocks with burn rate and projections
 sidekick report               # self-contained HTML session report
@@ -79,13 +79,13 @@ See the [CLI guide](https://cesarandreslopez.github.io/sidekick-agent-hub/featur
 
 ## Accounts and quota
 
-Sidekick registers the Claude Code and Codex logins you already use and switches between them without `/logout` cycles: `sidekick accounts` in the terminal, the **Accounts** view and status bar badge in VS Code. Switches are verified and can be undone, and every login keeps exactly one usable copy. Quota alerts fire once per threshold in each reset window, and in VS Code `sidekick.accounts.autoSwitchThreshold` switches to a healthier saved account when quota crosses it. See the [Account Switcher](https://cesarandreslopez.github.io/sidekick-agent-hub/features/account-switcher/) guide.
+Sidekick registers the Claude Code, Codex, and Gemini CLI logins you already use and switches between them without `/logout` cycles: `sidekick accounts` in the terminal, the **Accounts** view and status bar badge in VS Code. Switches are verified and can be undone, and every login keeps exactly one usable copy. Quota alerts fire once per threshold in each reset window, and in VS Code `sidekick.accounts.autoSwitchThreshold` switches to a healthier saved account when quota crosses it. See the [Account Switcher](https://cesarandreslopez.github.io/sidekick-agent-hub/features/account-switcher/) and [Gemini CLI & Antigravity](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/gemini/) guides.
 
 ## For your agent
 
 - **`sidekick mcp`** is a read-only facts server: register it with `claude mcp add sidekick -- sidekick mcp` or `codex mcp add sidekick -- sidekick mcp`, and the running agent can check its own quota, burn rate, context pressure, activity map and project notes. See [MCP](https://cesarandreslopez.github.io/sidekick-agent-hub/features/mcp/).
-- **`sidekick statusline`** is a one-line footer for Claude Code (`"statusLine": { "type": "command", "command": "sidekick statusline" }` in `~/.claude/settings.json`). It also records the official rate limits Claude Code reports, so every other view shows authoritative quota.
-- **`state.json`** in the Sidekick config folder is a public, versioned snapshot (account, quota, context, cost, billing block) for tmux bars, menu-bar apps and scripts.
+- **`sidekick statusline`** is a one-line footer for Claude Code (`"statusLine": { "type": "command", "command": "sidekick statusline" }` in `~/.claude/settings.json`) and Antigravity (`"statusLine": { "command": "sidekick statusline" }` in `~/.gemini/antigravity-cli/settings.json`). It records the official rate limits and quota buckets piped on stdin so every other view shows authoritative quota with zero network calls.
+- **`state.json`** in the Sidekick config folder is a public, versioned snapshot (account, quota across Claude/Codex/Gemini/Antigravity, context, cost, billing block) for tmux bars, menu-bar apps and scripts.
 
 ## Also included
 
@@ -93,12 +93,14 @@ The VS Code extension can also run AI features through Claude Max, the Claude AP
 
 ## Providers
 
-| Provider                                                                                                               | Inference | Session monitoring | Cost                        |
-| ---------------------------------------------------------------------------------------------------------------------- | --------- | ------------------ | --------------------------- |
-| **[Claude Max](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/claude-max/)** (Pro, Max or Ultra plan) | Yes       | Yes (Claude Code)  | Included in subscription    |
-| **[Claude API](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/claude-api/)**                          | Yes       | —                  | Per-token billing           |
-| **[OpenCode](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/opencode/)**                              | Yes       | Yes                | Depends on provider         |
-| **[Codex CLI](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/codex/)**                                | Yes       | Yes                | ChatGPT plan or API billing |
+| Provider                                                                                                               | Inference | Session monitoring | Cost                            |
+| ---------------------------------------------------------------------------------------------------------------------- | --------- | ------------------ | ------------------------------- |
+| **[Claude Max](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/claude-max/)** (Pro, Max or Ultra plan) | Yes       | Yes (Claude Code)  | Included in subscription        |
+| **[Claude API](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/claude-api/)**                          | Yes       | —                  | Per-token billing               |
+| **[OpenCode](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/opencode/)**                              | Yes       | Yes                | Depends on provider             |
+| **[Codex CLI](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/codex/)**                                | Yes       | Yes                | ChatGPT plan or API billing     |
+| **[Gemini CLI](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/gemini/)**                              | —         | Yes                | Free or Gemini Code Assist plan |
+| **[Antigravity](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/gemini/)** (`agy`)                     | —         | Yes                | Google AI / Antigravity plan    |
 
 > **OpenCode note:** DB-backed OpenCode session monitoring reads `opencode.db` and currently expects an executable `sqlite3` runtime in the host environment.
 

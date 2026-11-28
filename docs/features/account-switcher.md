@@ -1,20 +1,21 @@
 # Account Switcher
 
-Sidekick keeps several Claude Code and Codex logins on one machine and switches between them without `/logout` cycles. It works the same in VS Code and the CLI: every account you sign in to is saved as a profile, the live login is verified after each switch, and expiring credentials are flagged before they fail.
+Sidekick keeps several Claude Code, Codex, and Gemini CLI logins on one machine and switches between them without `/logout` cycles. It works the same in VS Code and the CLI: every account you sign in to is saved as a profile, the live login is verified after each switch, and expiring credentials are flagged before they fail.
 
 ## What gets switched
 
 Both CLIs read one live credential store: the `Claude Code-credentials` macOS Keychain item (or `~/.claude/.credentials.json` on Linux and Windows) and `~/.codex/auth.json`. Switching writes the chosen profile into that store, so anything that reads it follows the switch once it restarts:
 
-| App                                                                                    | Follows a switch?                             | What Sidekick tells you                                                                                                    |
-| -------------------------------------------------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `claude` CLI                                                                           | Yes, for new sessions                         | A warning when a session is running: it keeps the previous account and can rotate that account's refresh token             |
-| Claude Code VS Code / JetBrains extension, Agent SDK                                   | Yes, after the extension host reloads         | A **Reload Window** action on the switch toast                                                                             |
-| Claude Desktop app                                                                     | **No** — it keeps its own web session         | A warning when it is running: its embedded engine can rotate the shared CLI token behind Sidekick's back                   |
-| `codex` CLI                                                                            | Yes, for new sessions                         | Switching is blocked while a Codex session runs; close it first (`--force` does not override this)                         |
-| Codex desktop app / Codex IDE extension                                                | Yes, after a restart — they share `~/.codex`  | Switching is blocked while Codex consumers run; close them first                                                           |
-| Codex with `cli_auth_credentials_store` set to `"keyring"`, `"auto"`, or `"ephemeral"` | **No** — the login is not kept in `auth.json` | Refused at add, switch, and launch time (as is an unreadable setting), with the `config.toml` change to make it switchable |
-| OpenCode, z.ai                                                                         | Not supported                                 | —                                                                                                                          |
+| App                                                                                    | Follows a switch?                             | What Sidekick tells you                                                                                                         |
+| -------------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `claude` CLI                                                                           | Yes, for new sessions                         | A warning when a session is running: it keeps the previous account and can rotate that account's refresh token                  |
+| Claude Code VS Code / JetBrains extension, Agent SDK                                   | Yes, after the extension host reloads         | A **Reload Window** action on the switch toast                                                                                  |
+| Claude Desktop app                                                                     | **No** — it keeps its own web session         | A warning when it is running: its embedded engine can rotate the shared CLI token behind Sidekick's back                        |
+| `codex` CLI                                                                            | Yes, for new sessions                         | Switching is blocked while a Codex session runs; close it first (`--force` does not override this)                              |
+| Codex desktop app / Codex IDE extension                                                | Yes, after a restart — they share `~/.codex`  | Switching is blocked while Codex consumers run; close them first                                                                |
+| Codex with `cli_auth_credentials_store` set to `"keyring"`, `"auto"`, or `"ephemeral"` | **No** — the login is not kept in `auth.json` | Refused at add, switch, and launch time (as is an unreadable setting), with the `config.toml` change to make it switchable      |
+| `gemini` CLI                                                                           | Yes, for new sessions                         | Swaps `~/.gemini/oauth_creds.json` and `google_accounts.json` (or `$GEMINI_CLI_HOME`); isolated terminals set `GEMINI_CLI_HOME` |
+| Antigravity (`agy`), OpenCode, z.ai                                                    | Not supported                                 | Antigravity credentials are OS-keychain-managed                                                                                 |
 
 Sidekick never calls Anthropic's or OpenAI's OAuth endpoints itself. Sign-ins and token refreshes always go through the official `claude` and `codex` CLIs.
 

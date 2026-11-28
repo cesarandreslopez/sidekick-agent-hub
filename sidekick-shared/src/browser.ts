@@ -110,6 +110,16 @@ export {
   RUNTIME_QUOTA_PROVIDER_IDS,
   SESSION_PROVIDER_IDS,
 } from './providerIds';
+export {
+  isAntigravityStatuslineObject,
+  parseAntigravityStatuslinePayload,
+  quotaFromAntigravityStatuslinePayload,
+} from './statusline/antigravityStatuslinePayload';
+export type {
+  AntigravityStatuslinePayload,
+  AntigravityStatuslineQuotaBucket,
+  QuotaFromAntigravityStatuslineOptions,
+} from './statusline/antigravityStatuslinePayload';
 export type {
   AccountProviderId,
   ModelProviderId,

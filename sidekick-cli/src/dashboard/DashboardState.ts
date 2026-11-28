@@ -247,7 +247,7 @@ export interface PlanStep {
 export interface PlanInfo {
   title: string;
   steps: PlanStep[];
-  source?: 'claude-code' | 'opencode' | 'codex';
+  source?: ProviderId;
   completionRate?: number;
   totalDurationMs?: number;
   rawMarkdown?: string;
@@ -286,6 +286,8 @@ export interface DashboardMetrics {
   compactionCount: number;
   compactionEvents: CompactionEvent[];
   quota: QuotaState | null;
+  /** Secondary provider quotas available alongside the active session provider. */
+  secondaryQuotas?: Partial<Record<'claude-code' | 'codex' | 'gemini' | 'antigravity', QuotaState>>;
   /** Active five-hour billing block computed from session logs (local estimate). */
   billingBlock: BillingBlock | null;
   providerStatus: ProviderStatusState | null;
@@ -325,6 +327,8 @@ const PROVIDER_DISPLAY_NAMES: Record<string, string> = {
   'claude-code': 'Claude Code',
   opencode: 'OpenCode',
   codex: 'Codex CLI',
+  gemini: 'Gemini CLI',
+  antigravity: 'Antigravity',
 };
 
 const TIMELINE_RING_SIZE = 200;
@@ -403,6 +407,9 @@ export class DashboardState {
 
   // Quota (external state from OAuth API or Codex rate limits)
   private _quota: QuotaState | null = null;
+  private _secondaryQuotas: Partial<
+    Record<'claude-code' | 'codex' | 'gemini' | 'antigravity', QuotaState>
+  > = {};
 
   // Active billing block (external state from the usage collector)
   private _billingBlock: BillingBlock | null = null;
@@ -817,6 +824,21 @@ export class DashboardState {
     this._quota = quota;
   }
 
+  /** Update a secondary provider's quota shown alongside the active session. */
+  setSecondaryQuota(
+    providerId: 'claude-code' | 'codex' | 'gemini' | 'antigravity',
+    quota: QuotaState | null,
+  ): void {
+    this.touch();
+    if (quota) {
+      this._secondaryQuotas = { ...this._secondaryQuotas, [providerId]: quota };
+    } else {
+      const next = { ...this._secondaryQuotas };
+      delete next[providerId];
+      this._secondaryQuotas = next;
+    }
+  }
+
   /** Update the followed session's subagent stats (from `scanSessionSubagents`). */
   setSubagentStats(stats: SubagentStats[]): void {
     this.touch();
@@ -1028,6 +1050,8 @@ export class DashboardState {
       compactionCount: m.compactionCount,
       compactionEvents,
       quota: this._quota,
+      secondaryQuotas:
+        Object.keys(this._secondaryQuotas).length > 0 ? { ...this._secondaryQuotas } : undefined,
       billingBlock: this._billingBlock,
       providerStatus: this._providerStatus,
       openaiStatus: this._openaiStatus,

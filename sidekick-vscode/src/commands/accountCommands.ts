@@ -208,6 +208,11 @@ export function registerAccountCommands(
             description: 'codex login in an isolated profile',
             providerId: 'codex' as const,
           },
+          {
+            label: '$(hubot) Gemini CLI',
+            description: 'gemini in an isolated GEMINI_CLI_HOME profile',
+            providerId: 'gemini' as const,
+          },
         ],
         { placeHolder: 'Which provider do you want to add an account for?' },
       );
@@ -276,10 +281,18 @@ export function registerAccountCommands(
 
   const refresh = async (): Promise<void> => {
     const report = await accountService.sync();
-    const registered = [report.claude.registered, report.codex.registered]
+    const registered = [
+      report.claude.registered,
+      report.codex.registered,
+      report.gemini?.registered,
+    ]
       .filter((entry): entry is { id: string; email?: string } => Boolean(entry))
       .map((entry) => entry.email ?? entry.id);
-    const warnings = [...report.claude.warnings, ...report.codex.warnings];
+    const warnings = [
+      ...report.claude.warnings,
+      ...report.codex.warnings,
+      ...(report.gemini?.warnings ?? []),
+    ];
     if (registered.length) {
       vscode.window.showInformationMessage(`Registered ${registered.join(', ')}.`);
     } else if (warnings.length) {

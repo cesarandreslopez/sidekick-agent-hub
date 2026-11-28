@@ -58,8 +58,8 @@ export class AccountStatusBar implements vscode.Disposable {
   pickDisplayAccount(views: AccountView[]): AccountView | null {
     const preferred = this.preferredProvider();
     const order: AccountProviderId[] = preferred
-      ? [preferred, ...(['claude-code', 'codex'] as const).filter((p) => p !== preferred)]
-      : ['claude-code', 'codex'];
+      ? [preferred, ...(['claude-code', 'codex', 'gemini'] as const).filter((p) => p !== preferred)]
+      : ['claude-code', 'codex', 'gemini'];
     for (const provider of order) {
       const active = views.find((view) => view.providerId === provider && view.isActive);
       if (active) return active;
@@ -107,7 +107,7 @@ export class AccountStatusBar implements vscode.Disposable {
     const tooltip = new vscode.MarkdownString();
     tooltip.appendMarkdown('**Sidekick accounts**\n\n');
     tooltip.appendMarkdown('| Provider | Active account | Health |\n| --- | --- | --- |\n');
-    for (const provider of ['claude-code', 'codex'] as const) {
+    for (const provider of ['claude-code', 'codex', 'gemini'] as const) {
       const active = views.find((view) => view.providerId === provider && view.isActive);
       if (!active) continue;
       tooltip.appendMarkdown(

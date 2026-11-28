@@ -293,12 +293,18 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<HealthRepo
     status: accounts.ok ? 'ok' : 'info',
     title: 'Accounts and credentials',
     message: accounts.ok
-      ? `Detected ${[accounts.claude.present && 'Claude', accounts.codex.present && 'Codex'].filter(Boolean).join(' and ')} credentials.`
-      : (accounts.error ?? 'No Claude or Codex credentials were detected.'),
+      ? `Detected ${[
+          accounts.claude.present && 'Claude',
+          accounts.codex.present && 'Codex',
+          accounts.gemini?.present && 'Gemini',
+        ]
+          .filter(Boolean)
+          .join(', ')} credentials.`
+      : (accounts.error ?? 'No Claude, Codex, or Gemini credentials were detected.'),
     ...(!accounts.ok
       ? {
           repair:
-            'Sign in with claude or codex to refresh account quota. Existing sessions can be monitored without saved credentials.',
+            'Sign in with claude, codex, or gemini to refresh account quota. Existing sessions can be monitored without saved credentials.',
         }
       : {}),
   });

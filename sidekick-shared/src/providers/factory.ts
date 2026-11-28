@@ -1,5 +1,7 @@
+import { antigravityProviderFactory } from './antigravity';
 import { claudeCodeProviderFactory } from './claudeCode';
 import { codexProviderFactory } from './codex';
+import { geminiProviderFactory } from './gemini';
 import { openCodeProviderFactory } from './openCode';
 import {
   createSessionProvidersFrom,
@@ -19,6 +21,8 @@ const BUILT_IN_FACTORIES: Record<ProviderId, SessionProviderFactory> = {
   'claude-code': claudeCodeProviderFactory,
   opencode: openCodeProviderFactory,
   codex: codexProviderFactory,
+  gemini: geminiProviderFactory,
+  antigravity: antigravityProviderFactory,
 };
 
 /**

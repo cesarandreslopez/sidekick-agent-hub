@@ -33,6 +33,18 @@ export type {
   QuotaFromStatuslineOptions,
 } from './claudeStatuslinePayload';
 export {
+  isAntigravityStatuslineObject,
+  parseAntigravityStatuslinePayload,
+  quotaFromAntigravityStatuslinePayload,
+} from './antigravityStatuslinePayload';
+export type {
+  AntigravityStatuslinePayload,
+  AntigravityStatuslineQuotaBucket,
+  QuotaFromAntigravityStatuslineOptions,
+} from './antigravityStatuslinePayload';
+export { recordAntigravityConversationWorkspace } from '../antigravityPaths';
+export { ANTIGRAVITY_DEFAULT_ACCOUNT_ID } from '../antigravityQuota';
+export {
   STATE_FILE_NAME,
   STATE_FILE_SCHEMA_VERSION,
   billingBlockToStateFile,

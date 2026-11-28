@@ -201,8 +201,20 @@ export const zaiProviderQuotaStateSchema = quotaStateSchema.extend({
   ...providerQuotaExtensionShape,
 }) satisfies z.ZodType<ProviderQuotaState<'zai'>>;
 
+export const geminiProviderQuotaStateSchema = quotaStateSchema.extend({
+  runtimeProvider: z.literal('gemini'),
+  ...providerQuotaExtensionShape,
+}) satisfies z.ZodType<ProviderQuotaState<'gemini'>>;
+
+export const antigravityProviderQuotaStateSchema = quotaStateSchema.extend({
+  runtimeProvider: z.literal('antigravity'),
+  ...providerQuotaExtensionShape,
+}) satisfies z.ZodType<ProviderQuotaState<'antigravity'>>;
+
 export const providerQuotaMapSchema = z.object({
   claude: claudeProviderQuotaStateSchema.optional(),
   codex: codexProviderQuotaStateSchema.optional(),
   zai: zaiProviderQuotaStateSchema.optional(),
+  gemini: geminiProviderQuotaStateSchema.optional(),
+  antigravity: antigravityProviderQuotaStateSchema.optional(),
 }) satisfies z.ZodType<ProviderQuotaMap>;

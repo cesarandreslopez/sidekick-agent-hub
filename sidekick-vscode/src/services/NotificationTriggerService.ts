@@ -606,7 +606,15 @@ export class NotificationTriggerService implements vscode.Disposable {
     }
 
     const providerLabel =
-      quota.providerId === 'codex' ? 'Codex' : quota.providerId === 'zai' ? 'z.ai' : 'Claude';
+      quota.providerId === 'codex'
+        ? 'Codex'
+        : quota.providerId === 'zai'
+          ? 'z.ai'
+          : quota.providerId === 'gemini'
+            ? 'Gemini CLI'
+            : quota.providerId === 'antigravity'
+              ? 'Antigravity'
+              : 'Claude';
     for (const alert of alerts) {
       this.fireNotification(
         'Quota',

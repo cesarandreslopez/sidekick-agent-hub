@@ -4,7 +4,7 @@ This file provides guidance to Codex and other coding agents when working with c
 
 ## Project Overview
 
-Sidekick Agent Hub is an AI coding assistant and project-intelligence toolkit with real-time agent monitoring. It ships as a VS Code extension and a terminal dashboard. Inference can run through Claude Max, Claude API, OpenCode, or Codex CLI; session monitoring reads Claude Code, OpenCode, or Codex session data.
+Sidekick Agent Hub is an AI coding assistant and project-intelligence toolkit with real-time agent monitoring. It ships as a VS Code extension and a terminal dashboard. Inference can run through Claude Max, Claude API, OpenCode, or Codex CLI; session monitoring reads Claude Code, OpenCode, Codex, Gemini CLI, or Antigravity (`agy`) session data.
 
 The repo is a small monorepo:
 
@@ -108,7 +108,7 @@ Only `vscode` is externalized from the extension-host bundle. Other extension de
 Two separate provider concepts exist:
 
 1. **Inference providers** (`InferenceProviderId` in `sidekick-vscode/src/types/inferenceProvider.ts`): `claude-max | claude-api | opencode | codex` — which service generates AI completions
-2. **Session providers** (`ProviderId` / `SessionProviderBase` in `sidekick-shared/src/providers/types.ts`, extended by the VS Code `SessionProvider` in `sidekick-vscode/src/types/sessionProvider.ts`): `claude-code | opencode | codex` — which CLI agent's sessions to monitor
+2. **Session providers** (`ProviderId` / `SessionProviderBase` in `sidekick-shared/src/providers/types.ts`, extended by the VS Code `SessionProvider` in `sidekick-vscode/src/types/sessionProvider.ts`): `claude-code | opencode | codex | gemini | antigravity` — which CLI agent's sessions to monitor
 
 Both use the shared `sidekick-shared/src/providers/detect.ts` auto-detection based on session-data presence and most-recent activity. The VS Code `ProviderDetector` is a thin settings-aware adapter. Inference and session provider selections remain independent.
 
@@ -164,8 +164,9 @@ For non-VS Code consumers, `sidekick-shared/src/sessionMonitor.ts` provides a UI
 - **Extension core types**: `sidekick-vscode/src/types.ts` (`ClaudeClient`, `CompletionOptions`) and `sidekick-vscode/src/types/`
 - **Prompt templates**: `sidekick-vscode/src/utils/prompts.ts`, `sidekick-vscode/src/utils/analysisPrompts.ts`, `sidekick-vscode/src/utils/summaryPrompts.ts`
 - **Inference clients**: `sidekick-vscode/src/services/AuthService.ts`, `sidekick-vscode/src/services/MaxSubscriptionClient.ts`, `sidekick-vscode/src/services/ApiKeyClient.ts`, `sidekick-vscode/src/services/OpenCodeClient.ts`, `sidekick-vscode/src/services/CodexClient.ts` (spawns the CLI directly, no SDK)
-- **Canonical session providers**: `sidekick-shared/src/providers/claudeCode.ts`, `sidekick-shared/src/providers/openCode.ts`, `sidekick-shared/src/providers/codex.ts`; factory/detection/types are alongside them
-- **VS Code provider adapters**: `sidekick-vscode/src/services/providers/ClaudeCodeSessionProvider.ts`, `sidekick-vscode/src/services/providers/OpenCodeSessionProvider.ts`, `sidekick-vscode/src/services/providers/CodexSessionProvider.ts`
+- **Canonical session providers**: `sidekick-shared/src/providers/claudeCode.ts`, `sidekick-shared/src/providers/openCode.ts`, `sidekick-shared/src/providers/codex.ts`, `sidekick-shared/src/providers/gemini.ts`, `sidekick-shared/src/providers/antigravity.ts`; factory/detection/types are alongside them
+- **VS Code provider adapters**: `sidekick-vscode/src/services/providers/ClaudeCodeSessionProvider.ts`, `sidekick-vscode/src/services/providers/OpenCodeSessionProvider.ts`, `sidekick-vscode/src/services/providers/CodexSessionProvider.ts`, `sidekick-vscode/src/services/providers/GeminiSessionProvider.ts`, `sidekick-vscode/src/services/providers/AntigravitySessionProvider.ts`
+- **Gemini CLI & Antigravity quota** (shared): `sidekick-shared/src/geminiQuota.ts` (`resolveGeminiQuota()` / `GeminiQuotaWatcher` via Google Cloud Code Assist with locked OAuth refresh in `geminiCredentials.ts`, plus `geminiProfiles.ts` for `GEMINI_CLI_HOME` multi-account profiles) and `sidekick-shared/src/antigravityQuota.ts` (`resolveAntigravityQuota()` backed by zero-network `sidekick statusline` snapshots parsed by `statusline/antigravityStatuslinePayload.ts`). Both are monitored-only for inference in 0.34.0 (`detectInferenceProvider()` skips them)
 - **Shared public surfaces**: `sidekick-shared/src/index.ts`, `sidekick-shared/src/browser.ts`, `sidekick-shared/src/node.ts`, `sidekick-shared/src/schemas/index.ts`, `sidekick-shared/src/statusline/index.ts`
 - **Shared session pipeline**: `sidekick-shared/src/types/sessionEvent.ts`, `sidekick-shared/src/sessionMonitor.ts`, `sidekick-shared/src/observedSessionCollector.ts`, `sidekick-shared/src/sessionTranscripts.ts`, `sidekick-shared/src/sessionPreviews.ts`
 - **CLI entry points**: `sidekick-cli/src/entry.ts` (fast status-line dispatch) and `sidekick-cli/src/cli.ts` (Commander registration); command implementations are in `sidekick-cli/src/commands/`

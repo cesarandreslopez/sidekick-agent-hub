@@ -13,6 +13,7 @@ import type {
 export const PROVIDER_LABELS: Record<AccountProviderId, string> = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
+  gemini: 'Gemini CLI',
 };
 
 const MINUTE = 60 * 1000;
@@ -92,7 +93,7 @@ export function buildAccountQuickPickItems(
 ): AccountQuickPickItem[] {
   const now = options.now ?? Date.now();
   const items: AccountQuickPickItem[] = [];
-  for (const provider of ['claude-code', 'codex'] as const) {
+  for (const provider of ['claude-code', 'codex', 'gemini'] as const) {
     const list = views.filter((view) => view.providerId === provider);
     if (list.length === 0) continue;
     items.push({ label: PROVIDER_LABELS[provider], kind: -1 });
@@ -122,7 +123,7 @@ export function buildAccountQuickPickItems(
   if (views.length > 0) {
     items.push({
       label: '$(terminal) Open terminal as account…',
-      detail: 'Run claude or codex as a saved account without switching the live login.',
+      detail: 'Run claude, codex, or gemini as a saved account without switching the live login.',
       action: { kind: 'terminal' },
       alwaysShow: true,
     });

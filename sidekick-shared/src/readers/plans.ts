@@ -14,7 +14,7 @@ import { encodeClaudeWorkspacePath, getClaudeProjectsDir, getLiveClaudeHome } fr
 
 export interface ReadPlansOptions {
   status?: 'in_progress' | 'completed' | 'failed' | 'abandoned' | 'all';
-  source?: 'claude-code' | 'opencode' | 'codex';
+  source?: 'claude-code' | 'opencode' | 'codex' | 'gemini' | 'antigravity';
   limit?: number;
 }
 

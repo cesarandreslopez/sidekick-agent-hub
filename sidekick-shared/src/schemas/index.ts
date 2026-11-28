@@ -107,6 +107,8 @@ export {
   claudeProviderQuotaStateSchema,
   codexProviderQuotaStateSchema,
   zaiProviderQuotaStateSchema,
+  geminiProviderQuotaStateSchema,
+  antigravityProviderQuotaStateSchema,
   providerQuotaMapSchema,
 } from './quota';
 export type {

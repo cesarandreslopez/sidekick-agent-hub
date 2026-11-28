@@ -48,6 +48,15 @@ import {
 } from './codexProfiles';
 import { getCodexLoginHome } from './codexPaths';
 import {
+  discardGeminiLogin,
+  finalizeGeminiLogin,
+  isGeminiLoginAuthenticated,
+  listGeminiAccounts,
+  prepareGeminiLogin,
+  switchToGeminiAccount,
+  switchToGeminiAccountAsync,
+} from './geminiProfiles';
+import {
   readLastSwitch,
   switchFailure,
   type LastSwitchRecord,
@@ -116,6 +125,7 @@ export interface SpawnAccountLoginOptions
 export interface ListAllAccountsResult {
   claude: AccountEntry[];
   codex: SavedAccountProfile[];
+  gemini?: SavedAccountProfile[];
   activeByProvider: Record<AccountProviderId, string | null>;
 }
 
@@ -231,6 +241,29 @@ export function beginAccountLogin(
   label: string,
   opts: BeginAccountLoginOptions = {},
 ): BeginAccountLoginResult {
+  if (provider === 'gemini') {
+    const existing = opts.existingAccountId
+      ? listGeminiAccounts().find((account) => account.id === opts.existingAccountId)
+      : undefined;
+    if (opts.existingAccountId && !existing) {
+      return { success: false, error: `Gemini account ${opts.existingAccountId} not found.` };
+    }
+    const effectiveLabel =
+      existing?.label ?? (label.trim() || `Gemini ${listGeminiAccounts().length + 1}`);
+    const { loginId, loginHome } = prepareGeminiLogin(effectiveLabel, {
+      existingAccountId: existing?.id,
+    });
+    const loginCommand = opts.loginCommand ?? { command: 'gemini', args: [] };
+    return {
+      success: true,
+      loginId,
+      command: loginCommand.command,
+      args: loginCommand.args,
+      env: { GEMINI_CLI_HOME: loginHome },
+      configDir: loginHome,
+      existingAccountId: existing?.id,
+    };
+  }
   if (provider === 'codex') {
     const existing = opts.existingAccountId
       ? listCodexAccounts().find((account) => account.id === opts.existingAccountId)
@@ -316,6 +349,12 @@ export function getAccountLoginStatus(
   provider: AccountProviderId,
   loginId: string,
 ): AccountLoginStatus {
+  if (provider === 'gemini') {
+    const status = isGeminiLoginAuthenticated(loginId);
+    return status.authenticated
+      ? { state: 'authenticated', email: status.email }
+      : { state: 'pending' };
+  }
   if (provider === 'codex') {
     const codexHome = getCodexLoginHome(loginId);
     if (!isCodexProfileAuthenticated(codexHome)) {
@@ -341,6 +380,9 @@ export async function getAccountLoginStatusAsync(
   provider: AccountProviderId,
   loginId: string,
 ): Promise<AccountLoginStatus> {
+  if (provider === 'gemini') {
+    return getAccountLoginStatus('gemini', loginId);
+  }
   if (provider === 'codex') {
     const codexHome = getCodexLoginHome(loginId);
     if (!(await isCodexProfileAuthenticatedAsync(codexHome))) {
@@ -362,6 +404,9 @@ export function finalizeAccountLogin(
   loginId: string,
   opts: FinalizeAccountLoginOptions = {},
 ): AccountManagerResult {
+  if (provider === 'gemini') {
+    return finalizeGeminiLogin(loginId, opts);
+  }
   if (provider === 'codex') {
     return finalizeCodexAccount(loginId, opts);
   }
@@ -375,6 +420,9 @@ export async function finalizeAccountLoginAsync(
   loginId: string,
   opts: FinalizeAccountLoginOptions = {},
 ): Promise<AccountManagerResult> {
+  if (provider === 'gemini') {
+    return finalizeGeminiLogin(loginId, opts);
+  }
   if (provider === 'codex') {
     return finalizeCodexAccountAsync(loginId, opts);
   }
@@ -535,6 +583,10 @@ function discardPendingLogin(provider: AccountProviderId, loginId: string): void
       discardClaudeLoginHome(loginId);
       return;
     }
+    if (provider === 'gemini') {
+      discardGeminiLogin(loginId);
+      return;
+    }
     discardCodexLogin(loginId);
   } catch {
     /* best effort */
@@ -551,9 +603,11 @@ export function discardAccountLogin(provider: AccountProviderId, loginId: string
   const registered =
     provider === 'codex'
       ? listCodexAccounts().some((account) => account.id === loginId)
-      : listSavedAccountProfiles('claude-code').some(
-          (account) => account.id === loginId || account.providerAccountId === loginId,
-        );
+      : provider === 'gemini'
+        ? listGeminiAccounts().some((account) => account.id === loginId)
+        : listSavedAccountProfiles('claude-code').some(
+            (account) => account.id === loginId || account.providerAccountId === loginId,
+          );
   if (registered) return false;
   if (provider === 'claude-code' && !readPendingClaudeProfile(loginId)) {
     // Not a pending login; still drop a stray item for a home we created.
@@ -633,7 +687,7 @@ async function runAccountLogin(
   let lastSeenMtime = latestHomeActivity(begin.configDir);
 
   const env: NodeJS.ProcessEnv =
-    provider === 'codex'
+    provider === 'codex' || provider === 'gemini'
       ? { ...process.env, ...(begin.env ?? {}) }
       : buildClaudeChildEnv(begin.configDir ?? '', process.env);
   for (const name of begin.envUnset ?? []) delete env[name];
@@ -765,7 +819,9 @@ export function switchAccount(
   id: string,
   options: SwitchAccountOptions = {},
 ): SwitchAccountResult {
-  return provider === 'codex' ? switchToCodexAccount(id, options) : switchToAccount(id, options);
+  if (provider === 'codex') return switchToCodexAccount(id, options);
+  if (provider === 'gemini') return switchToGeminiAccount(id, options);
+  return switchToAccount(id, options);
 }
 
 /**
@@ -777,9 +833,9 @@ export async function switchAccountAsync(
   id: string,
   options: SwitchAccountOptions = {},
 ): Promise<SwitchAccountResult> {
-  return provider === 'codex'
-    ? switchToCodexAccountAsync(id, options)
-    : switchToAccountAsync(id, options);
+  if (provider === 'codex') return switchToCodexAccountAsync(id, options);
+  if (provider === 'gemini') return switchToGeminiAccountAsync(id, options);
+  return switchToAccountAsync(id, options);
 }
 
 export function getLastSwitch(provider: AccountProviderId): LastSwitchRecord | null {
@@ -816,9 +872,11 @@ export function listAllAccounts(): ListAllAccountsResult {
   return {
     claude: listAccounts(),
     codex: listCodexAccounts(),
+    gemini: listGeminiAccounts(),
     activeByProvider: readSavedAccountRegistry()?.activeByProvider ?? {
       'claude-code': null,
       codex: null,
+      gemini: null,
     },
   };
 }

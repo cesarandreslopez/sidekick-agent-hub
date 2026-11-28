@@ -68,5 +68,7 @@ Session monitoring uses a separate `sidekick.sessionProvider` setting. It also d
 - **OpenCode** — monitors OpenCode's data directory:
   Linux `~/.local/share/opencode/`, macOS `~/Library/Application Support/opencode/`, Windows `%LOCALAPPDATA%\opencode\` (falls back to `%APPDATA%`)
 - **Codex CLI** — monitors `~/.codex/sessions/` and `~/.codex/archived_sessions/`
+- **Gemini CLI** — monitors `~/.gemini/tmp/` (honouring `GEMINI_CLI_HOME`) and reads 24-hour Pro/Flash quota from Google Cloud Code Assist; see [Gemini CLI & Antigravity](../providers/gemini.md)
+- **Antigravity (`agy`)** — monitors `~/.gemini/antigravity[-cli]/brain/` transcripts and reads zero-network quota from `sidekick statusline` snapshots; see [Gemini CLI & Antigravity](../providers/gemini.md)
 
 For OpenCode session monitoring, Sidekick reads `opencode.db` via `sqlite3`. If `sqlite3` is unavailable, the extension and CLI show an actionable OpenCode-specific notice.

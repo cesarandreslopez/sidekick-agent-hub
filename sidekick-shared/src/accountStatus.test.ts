@@ -4,6 +4,7 @@ import type { ResolvedActiveAccount } from './accountRegistry';
 const mocks = vi.hoisted(() => ({
   resolveActiveClaudeAccount: vi.fn<() => ResolvedActiveAccount>(),
   resolveActiveCodexAccount: vi.fn<() => ResolvedActiveAccount>(),
+  resolveActiveGeminiAccount: vi.fn<() => ResolvedActiveAccount>(),
 }));
 
 vi.mock('./accounts', () => ({
@@ -14,12 +15,17 @@ vi.mock('./codexProfiles', () => ({
   resolveActiveCodexAccount: mocks.resolveActiveCodexAccount,
 }));
 
+vi.mock('./geminiProfiles', () => ({
+  resolveActiveGeminiAccount: mocks.resolveActiveGeminiAccount,
+}));
+
 import { getActiveAccountStatus } from './accountStatus';
 import { activeAccountStatusSchema } from './schemas/accountStatus';
 
 beforeEach(() => {
   mocks.resolveActiveClaudeAccount.mockReset();
   mocks.resolveActiveCodexAccount.mockReset();
+  mocks.resolveActiveGeminiAccount.mockReset().mockReturnValue({ source: 'none' });
 });
 
 describe('getActiveAccountStatus', () => {
@@ -46,6 +52,7 @@ describe('getActiveAccountStatus', () => {
         email: 'codex@example.com',
         label: 'Work',
       },
+      gemini: { present: false },
       error: undefined,
     });
   });
@@ -58,6 +65,7 @@ describe('getActiveAccountStatus', () => {
       ok: false,
       claude: { present: false },
       codex: { present: false },
+      gemini: { present: false },
       error: undefined,
     });
   });
@@ -77,6 +85,7 @@ describe('getActiveAccountStatus', () => {
         label: 'claude@example.com',
       },
       codex: { present: false },
+      gemini: { present: false },
       error: 'bootstrap failed',
     });
   });
@@ -90,6 +99,7 @@ describe('getActiveAccountStatus', () => {
       ok: false,
       claude: { present: false },
       codex: { present: false },
+      gemini: { present: false },
       error: 'read failed',
     });
   });

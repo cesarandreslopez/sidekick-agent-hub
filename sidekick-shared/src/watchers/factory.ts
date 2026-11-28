@@ -97,6 +97,8 @@ function createWatcherForProvider(
       return new JsonlSessionWatcher(provider.id, sessionPath, callbacks, jsonlOptions);
 
     case 'codex':
+    case 'gemini':
+    case 'antigravity':
       return new ProviderReaderSessionWatcher(provider, sessionPath, callbacks, {
         includeActivitySignals: jsonlOptions.includeActivitySignals,
       });

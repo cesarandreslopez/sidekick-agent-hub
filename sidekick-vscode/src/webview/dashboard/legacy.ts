@@ -131,6 +131,8 @@ export function startLegacyDashboard(dashboardInit: DashboardInit, helpers: Lega
       let currentProviderName = 'Claude Code';
       let currentQuota = null;
       let currentQuotaFailure = null;
+      let quotaByProvider = {};
+      let selectedQuotaProvider = null;
       let quotaToastTimer = null;
 
       // Provider-aware instruction file targeting
@@ -1056,7 +1058,78 @@ export function startLegacyDashboard(dashboardInit: DashboardInit, helpers: Lega
 
       // The quota origin the card describes for the session provider.
       function expectedQuotaOrigin() {
-        return currentProviderId === 'codex' ? 'codex' : currentProviderId === 'opencode' ? 'zai' : 'claude-code';
+        if (currentProviderId === 'codex') return 'codex';
+        if (currentProviderId === 'opencode') return 'zai';
+        if (currentProviderId === 'gemini') return 'gemini';
+        if (currentProviderId === 'antigravity') return 'antigravity';
+        return 'claude-code';
+      }
+
+      const QUOTA_TAB_LABELS = {
+        'claude-code': 'Claude',
+        codex: 'Codex',
+        gemini: 'Gemini',
+        antigravity: 'Antigravity',
+        zai: 'z.ai'
+      };
+
+      const QUOTA_TAB_ORDER = ['claude-code', 'codex', 'gemini', 'antigravity', 'zai'];
+
+      function activeQuotaOrigin() {
+        return selectedQuotaProvider || expectedQuotaOrigin();
+      }
+
+      function renderQuotaProviderTabs() {
+        const tabsEl = document.getElementById('quota-provider-tabs');
+        if (!tabsEl) return;
+        const keys = QUOTA_TAB_ORDER.filter(function(k) { return Boolean(quotaByProvider[k]); });
+        if (keys.length < 2) {
+          tabsEl.style.display = 'none';
+          tabsEl.innerHTML = '';
+          return;
+        }
+        const activeKey = activeQuotaOrigin();
+        tabsEl.innerHTML = '';
+        keys.forEach(function(key) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'quota-provider-tab' + (key === activeKey ? ' active' : '');
+          btn.setAttribute('role', 'tab');
+          btn.setAttribute('aria-selected', key === activeKey ? 'true' : 'false');
+          btn.textContent = QUOTA_TAB_LABELS[key] || key;
+          btn.addEventListener('click', function() {
+            selectedQuotaProvider = key;
+            const entry = quotaByProvider[key];
+            renderQuotaProviderTabs();
+            if (entry) {
+              renderQuotaCard(entry.quota, entry.quotaFailure);
+            }
+          });
+          tabsEl.appendChild(btn);
+        });
+        tabsEl.style.display = 'flex';
+      }
+
+      function updateQuotaMap(quotas) {
+        quotaByProvider = quotas || {};
+        if (selectedQuotaProvider && !quotaByProvider[selectedQuotaProvider]) {
+          selectedQuotaProvider = null;
+        }
+        renderQuotaProviderTabs();
+        const activeKey = activeQuotaOrigin();
+        const activeEntry = quotaByProvider[activeKey];
+        if (activeEntry) {
+          renderQuotaCard(activeEntry.quota, activeEntry.quotaFailure);
+        } else if (!currentQuota) {
+          const fallbackKey = QUOTA_TAB_ORDER.find(function(k) {
+            return quotaByProvider[k] && quotaByProvider[k].quota && quotaByProvider[k].quota.available;
+          });
+          if (fallbackKey) {
+            selectedQuotaProvider = fallbackKey;
+            renderQuotaProviderTabs();
+            renderQuotaCard(quotaByProvider[fallbackKey].quota, quotaByProvider[fallbackKey].quotaFailure);
+          }
+        }
       }
 
       function updateQuota(quota, quotaFailure) {
@@ -1065,7 +1138,16 @@ export function startLegacyDashboard(dashboardInit: DashboardInit, helpers: Lega
         if (quota && quota.providerId && quota.providerId !== expectedQuotaOrigin()) return;
         currentQuota = quota;
         currentQuotaFailure = quotaFailure || null;
+        const origin = (quota && quota.providerId) || expectedQuotaOrigin();
+        if (quota && (quota.available || quotaFailure || quota.error)) {
+          quotaByProvider[origin] = { quota: quota, quotaFailure: quotaFailure || null };
+        }
+        renderQuotaProviderTabs();
+        if (selectedQuotaProvider && selectedQuotaProvider !== origin) return;
+        renderQuotaCard(quota, quotaFailure);
+      }
 
+      function renderQuotaCard(quota, quotaFailure) {
         const sectionEl = document.getElementById('quota-section');
         const contentEl = document.getElementById('quota-content');
         const errorEl = document.getElementById('quota-error');
@@ -1079,7 +1161,9 @@ export function startLegacyDashboard(dashboardInit: DashboardInit, helpers: Lega
 
         if (!sectionEl || !contentEl || !errorEl) return;
 
-        if (currentProviderId === 'opencode' && quota?.providerId !== 'zai') {
+        const effectiveProvider = (quota && quota.providerId) || activeQuotaOrigin();
+
+        if (currentProviderId === 'opencode' && !selectedQuotaProvider && effectiveProvider !== 'zai') {
           sectionEl.classList.remove('visible');
           contentEl.style.display = 'none';
           errorEl.style.display = 'none';
@@ -1090,13 +1174,39 @@ export function startLegacyDashboard(dashboardInit: DashboardInit, helpers: Lega
 
         // Provider-aware section title and tooltip
         const titleEl = sectionEl.querySelector('.section-title');
-        const isZaiQuota = quota?.providerId === 'zai';
         if (titleEl) {
-          titleEl.textContent = currentProviderId === 'codex' ? 'Rate Limits' : isZaiQuota ? 'z.ai Quota' : 'Subscription Quota';
+          titleEl.textContent =
+            effectiveProvider === 'codex'
+              ? 'Rate Limits'
+              : effectiveProvider === 'zai'
+                ? 'z.ai Quota'
+                : effectiveProvider === 'gemini'
+                  ? 'Gemini Quota'
+                  : effectiveProvider === 'antigravity'
+                    ? 'Antigravity Quota'
+                    : 'Subscription Quota';
         }
-        sectionEl.title = quotaSectionTooltip(quota, currentProviderId);
-        if (label5hEl) label5hEl.textContent = quota?.fiveHourLabel || (currentProviderId === 'codex' ? 'Primary' : '5-Hour');
-        if (label7dEl) label7dEl.textContent = quota?.sevenDayLabel || (currentProviderId === 'codex' ? 'Secondary' : '7-Day');
+        sectionEl.title = quotaSectionTooltip(quota, effectiveProvider);
+        if (label5hEl) {
+          label5hEl.textContent =
+            quota?.fiveHourLabel ||
+            (effectiveProvider === 'codex'
+              ? 'Primary'
+              : effectiveProvider === 'gemini'
+                ? 'Pro (24h)'
+                : '5-Hour');
+        }
+        if (label7dEl) {
+          label7dEl.textContent =
+            quota?.sevenDayLabel ||
+            (effectiveProvider === 'codex'
+              ? 'Secondary'
+              : effectiveProvider === 'gemini'
+                ? 'Flash (24h)'
+                : effectiveProvider === 'antigravity'
+                  ? 'Weekly'
+                  : '7-Day');
+        }
 
         if (!quota) {
           sectionEl.classList.remove('visible');
@@ -1149,12 +1259,19 @@ export function startLegacyDashboard(dashboardInit: DashboardInit, helpers: Lega
               ? quota.accountLabel + ' (' + quota.accountDetail + ')'
               : quota.accountLabel);
           }
+          if (quota.planLabel && (effectiveProvider === 'gemini' || effectiveProvider === 'antigravity')) {
+            metaParts.push(quota.planLabel);
+          }
           if (quota.stale) {
             metaParts.push('Cached ' + (quota.capturedAt ? new Date(quota.capturedAt).toLocaleString() : 'snapshot'));
           } else if (quota.providerId === 'codex') {
             metaParts.push('Live session');
           } else if (quota.providerId === 'zai') {
             metaParts.push(quota.source === 'cache' || quota.stale ? 'Cached z.ai API snapshot' : 'Live z.ai API');
+          } else if (quota.providerId === 'gemini') {
+            metaParts.push(quota.source === 'cache' ? 'Cached Gemini snapshot' : 'Code Assist API');
+          } else if (quota.providerId === 'antigravity') {
+            metaParts.push('Status-line sample');
           }
           metaEl.textContent = metaParts.join(' • ');
           metaEl.style.display = metaParts.length ? 'block' : 'none';
@@ -1163,11 +1280,11 @@ export function startLegacyDashboard(dashboardInit: DashboardInit, helpers: Lega
 
         // Draw only the windows the plan has (Ultra has no five-hour window; a
         // weekly-only Codex plan has no second one), then any extra meters.
-        const visibility = quotaCardVisibility(quota, currentProviderId);
+        const visibility = quotaCardVisibility(quota, effectiveProvider);
         if (card5hEl) card5hEl.style.display = visibility.fiveHour ? '' : 'none';
         if (card7dEl) card7dEl.style.display = visibility.sevenDay ? '' : 'none';
         if (extrasEl) {
-          const extrasHtml = renderQuotaExtrasHtml(quota, currentProviderId, formatResetTime);
+          const extrasHtml = renderQuotaExtrasHtml(quota, effectiveProvider, formatResetTime);
           extrasEl.innerHTML = extrasHtml;
           extrasEl.style.display = extrasHtml ? 'flex' : 'none';
         }
@@ -1999,6 +2116,7 @@ export function startLegacyDashboard(dashboardInit: DashboardInit, helpers: Lega
           // the card until the new provider's first sample arrives.
           currentQuota = null;
           currentQuotaFailure = null;
+          selectedQuotaProvider = null;
           const staleQuotaSection = document.getElementById('quota-section');
           if (staleQuotaSection) staleQuotaSection.classList.remove('visible');
         }
@@ -2024,6 +2142,16 @@ export function startLegacyDashboard(dashboardInit: DashboardInit, helpers: Lega
             file: 'AGENTS.md',
             tip: 'Codex reads AGENTS.md for project-specific agent instructions.',
             docsUrl: 'https://github.com/openai/codex'
+          },
+          'gemini': {
+            file: 'GEMINI.md',
+            tip: 'Gemini CLI reads GEMINI.md for project-specific instructions.',
+            docsUrl: 'https://github.com/google-gemini/gemini-cli'
+          },
+          'antigravity': {
+            file: 'AGENTS.md',
+            tip: 'Antigravity reads AGENTS.md and GEMINI.md for workspace instructions.',
+            docsUrl: 'https://antigravity.google/docs'
           }
         };
         const instrTarget = instructionTargets[providerId] || instructionTargets['claude-code'];
@@ -2754,6 +2882,8 @@ export function startLegacyDashboard(dashboardInit: DashboardInit, helpers: Lega
         const entries = [];
         if (payload && payload.providers && payload.providers.claude) entries.push(['Claude', payload.providers.claude.cells]);
         if (payload && payload.providers && payload.providers.codex) entries.push(['Codex', payload.providers.codex.cells]);
+        if (payload && payload.providers && payload.providers.gemini) entries.push(['Gemini CLI', payload.providers.gemini.cells]);
+        if (payload && payload.providers && payload.providers.antigravity) entries.push(['Antigravity', payload.providers.antigravity.cells]);
         if (payload && payload.providers && payload.providers.zai) entries.push(['z.ai', payload.providers.zai.cells]);
         body.innerHTML = '';
         entries.forEach(function(entry) {
@@ -2897,6 +3027,10 @@ export function startLegacyDashboard(dashboardInit: DashboardInit, helpers: Lega
 
           case 'updateQuota':
             updateQuota(message.quota, message.quotaFailure);
+            break;
+
+          case 'updateQuotaMap':
+            updateQuotaMap(message.quotas);
             break;
 
           case 'updateQuotaHistory':

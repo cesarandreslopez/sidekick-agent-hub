@@ -73,10 +73,10 @@ See [Model Resolution](model-resolution.md) for details on how tiers map to mode
 
 ## Session Monitoring
 
-| Setting                            | Default | Description                                                        |
-| ---------------------------------- | ------- | ------------------------------------------------------------------ |
-| `sidekick.enableSessionMonitoring` | `true`  | Enable CLI agent session monitoring (requires a window reload)     |
-| `sidekick.sessionProvider`         | `auto`  | Which agent to monitor: `auto`, `claude-code`, `opencode`, `codex` |
+| Setting                            | Default | Description                                                                                 |
+| ---------------------------------- | ------- | ------------------------------------------------------------------------------------------- |
+| `sidekick.enableSessionMonitoring` | `true`  | Enable CLI agent session monitoring (requires a window reload)                              |
+| `sidekick.sessionProvider`         | `auto`  | Which agent to monitor: `auto`, `claude-code`, `opencode`, `codex`, `gemini`, `antigravity` |
 
 `sidekick.enableSessionMonitoring` is read once at activation, so changing it prompts you to reload the window. While it is `false`, the Agent Hub container keeps the Session Analytics view — which shows a placeholder with an **Enable session monitoring** button — and the Accounts view, and hides Mind Map, Activity Map, Kanban Board, Plans, Project Timeline, Latest Files Touched, Knowledge Notes, Subagents, and Event Stream.
 

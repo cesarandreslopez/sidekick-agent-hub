@@ -16,3 +16,13 @@ export type {
   ClaudeStatuslineRateLimitWindow,
   QuotaFromStatuslineOptions,
 } from './claudeStatuslinePayload';
+export {
+  isAntigravityStatuslineObject,
+  parseAntigravityStatuslinePayload,
+  quotaFromAntigravityStatuslinePayload,
+} from './antigravityStatuslinePayload';
+export type {
+  AntigravityStatuslinePayload,
+  AntigravityStatuslineQuotaBucket,
+  QuotaFromAntigravityStatuslineOptions,
+} from './antigravityStatuslinePayload';

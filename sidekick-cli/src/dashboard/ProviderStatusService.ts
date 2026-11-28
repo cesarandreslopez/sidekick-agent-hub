@@ -22,7 +22,7 @@ export class ProviderStatusService {
     this._openAICallback = cb;
   }
   get pollsAnything(): boolean {
-    return this.providerId !== 'opencode';
+    return this.providerId === 'claude-code' || this.providerId === 'codex';
   }
   start(): void {
     if (this._interval || !this.pollsAnything) return;
@@ -42,10 +42,14 @@ export class ProviderStatusService {
     return this._cachedOpenAI;
   }
   async fetchOnce(): Promise<ProviderServiceStatus | null> {
-    return this.providerId === 'opencode' ? null : fetchProviderServiceStatus(this.providerId);
+    return this.providerId === 'claude-code' || this.providerId === 'codex'
+      ? fetchProviderServiceStatus(this.providerId)
+      : null;
   }
   private async _fetchAll(): Promise<void> {
-    if (this._controller || this.providerId === 'opencode') return;
+    if (this._controller || (this.providerId !== 'claude-code' && this.providerId !== 'codex')) {
+      return;
+    }
     const controller = new AbortController();
     this._controller = controller;
     try {

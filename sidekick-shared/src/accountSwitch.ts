@@ -49,8 +49,10 @@ export interface LastSwitchRecord {
   at: string;
 }
 
-function providerDirName(provider: AccountProviderId): 'claude' | 'codex' {
-  return provider === 'codex' ? 'codex' : 'claude';
+function providerDirName(provider: AccountProviderId): 'claude' | 'codex' | 'gemini' {
+  if (provider === 'codex') return 'codex';
+  if (provider === 'gemini') return 'gemini';
+  return 'claude';
 }
 
 export function getLastSwitchPath(provider: AccountProviderId): string {

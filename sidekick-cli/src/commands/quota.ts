@@ -5,11 +5,14 @@
 import type { Command } from 'commander';
 import chalk, { type ChalkInstance } from 'chalk';
 import {
+  ANTIGRAVITY_STATUSLINE_SETUP_HINT,
   extraQuotaRows,
   formatExtraUsageSpendLimit,
   formatQuotaAge,
   formatUsageCreditBalance,
   describeQuotaFailure,
+  hasGeminiOauthCredentials,
+  isAntigravityInstalled,
   quotaWindowApplies,
   quotaWindowHasData,
   resolveActiveClaudeAccount,
@@ -17,12 +20,13 @@ import {
   CodexProvider,
   OpenCodeDatabase,
   resolveActiveCodexAccount,
+  resolveActiveGeminiAccount,
   resolveQuota,
   fetchPeakHoursStatus,
 } from 'sidekick-shared';
 import type { PeakHoursState, ResolvedActiveAccount, ResolvedQuota } from 'sidekick-shared';
 import { resolveProvider } from '../cli';
-import { quotaProviderChoice } from '../options';
+import { normalizeProviderAlias, quotaProviderChoice } from '../options';
 import { formatPeakHoursLine } from './peakHoursRender';
 
 const ZAI_ROUTING_PROVIDER_IDS = ['zai', 'zai-coding-plan'] as const;
@@ -113,6 +117,8 @@ const API_LABELS: Record<ResolvedQuota['runtimeProvider'], string> = {
   claude: 'Anthropic usage API',
   codex: 'Codex usage API',
   zai: 'z.ai quota API',
+  gemini: 'Google Code Assist API',
+  antigravity: 'Antigravity status-line probe',
 };
 
 function capturedSourceLabel(source: ResolvedQuota['capturedSource']): string {
@@ -223,13 +229,26 @@ export async function quotaAction(_opts: Record<string, unknown>, cmd: Command):
   }
 
   // Local --provider overrides the global one
-  const providerOpts = localOpts.provider ? { provider: localOpts.provider } : globalOpts;
-  quotaProviderChoice(providerOpts.provider);
+  const rawProvider = localOpts.provider ?? globalOpts.provider;
+  const normalizedProvider =
+    typeof rawProvider === 'string' ? normalizeProviderAlias(rawProvider) : undefined;
+  const providerOpts = normalizedProvider ? { provider: normalizedProvider } : globalOpts;
+  quotaProviderChoice(rawProvider);
 
   // z.ai is an inference-routing target, not a session provider. Short-circuit
   // before resolveProvider() so the user doesn't need --provider opencode.
-  if (providerOpts.provider === 'zai') {
+  if (normalizedProvider === 'zai') {
     await zaiQuotaAction(globalOpts, localOpts, jsonOutput);
+    return;
+  }
+
+  if (normalizedProvider === 'gemini') {
+    await geminiQuotaAction(localOpts, jsonOutput);
+    return;
+  }
+
+  if (normalizedProvider === 'antigravity') {
+    await antigravityQuotaAction(jsonOutput);
     return;
   }
 
@@ -257,6 +276,18 @@ export async function quotaAction(_opts: Record<string, unknown>, cmd: Command):
 
   if (provider.id === 'codex') {
     await codexQuotaAction(provider as CodexProvider, globalOpts, jsonOutput);
+    return;
+  }
+
+  if (provider.id === 'gemini') {
+    provider.dispose();
+    await geminiQuotaAction(localOpts, jsonOutput);
+    return;
+  }
+
+  if (provider.id === 'antigravity') {
+    provider.dispose();
+    await antigravityQuotaAction(jsonOutput);
     return;
   }
 
@@ -619,22 +650,207 @@ function printZaiQuota(quota: ResolvedQuota<'zai'>): void {
   );
 }
 
+// ── Gemini CLI (Google Cloud Code Assist) ──
+
+async function fetchGeminiQuotaPayload(localOpts: Record<string, unknown>): Promise<{
+  quota: ResolvedQuota<'gemini'>;
+  detected: boolean;
+}> {
+  const detected = hasGeminiOauthCredentials();
+  const quota = await resolveQuota({ providerId: 'gemini', preferFresh: preferFresh(localOpts) });
+  return { quota, detected };
+}
+
+async function geminiQuotaAction(
+  localOpts: Record<string, unknown>,
+  jsonOutput: boolean,
+): Promise<void> {
+  const resolvedAccount = resolveActiveGeminiAccount();
+  const { quota } = await fetchGeminiQuotaPayload(localOpts);
+
+  if (!quota.available) {
+    process.exitCode = 1;
+    if (jsonOutput) {
+      process.stdout.write(JSON.stringify(quota, null, 2) + '\n');
+    } else {
+      printGeminiQuotaError(quota);
+    }
+    return;
+  }
+
+  if (jsonOutput) {
+    process.stdout.write(JSON.stringify(quota, null, 2) + '\n');
+    return;
+  }
+
+  printGeminiQuota(quota, resolvedAccount);
+}
+
+function printGeminiQuotaError(quota: ResolvedQuota<'gemini'>): void {
+  const descriptor = describeQuotaFailure(quota);
+  if (descriptor) {
+    const color =
+      descriptor.severity === 'warning'
+        ? chalk.yellow
+        : descriptor.severity === 'info'
+          ? chalk.cyan
+          : chalk.red;
+    process.stderr.write(color(quotaFailureText(descriptor)) + '\n');
+    return;
+  }
+  process.stderr.write(chalk.yellow(quota.error ?? 'Gemini CLI quota data is unavailable.') + '\n');
+}
+
+function printGeminiQuota(quota: ResolvedQuota<'gemini'>, resolved: ResolvedActiveAccount): void {
+  const account = formatAccountIdentity(resolved.label ?? resolved.email, resolved.email);
+  if (account) {
+    process.stdout.write(chalk.dim(`Account: ${account}\n`));
+  }
+
+  const rows: QuotaTableRow[] = [];
+  if (quotaWindowApplies(quota.fiveHour)) {
+    rows.push({
+      label: quota.fiveHourLabel ?? 'Pro (24h)',
+      utilization: quota.fiveHour.utilization,
+      projected: quota.projectedFiveHour,
+      resetsAt: quota.fiveHour.resetsAt,
+    });
+  }
+  if (quotaWindowApplies(quota.sevenDay)) {
+    rows.push({
+      label: quota.sevenDayLabel ?? 'Flash (24h)',
+      utilization: quota.sevenDay.utilization,
+      projected: quota.projectedSevenDay,
+      resetsAt: quota.sevenDay.resetsAt,
+    });
+  }
+  for (const row of extraQuotaRows(quota)) {
+    rows.push({
+      label: row.label,
+      utilization: row.utilization,
+      projected: row.projected,
+      resetsAt: row.resetsAt,
+    });
+  }
+
+  const metaRows: QuotaMetaRow[] = [];
+  const source = sourceMetaRow(quota);
+  if (source) metaRows.push(source);
+
+  const title = quota.planLabel
+    ? `Gemini CLI Quota (plan: ${quota.planLabel})`
+    : 'Gemini CLI Quota';
+  printQuotaTable(title, rows, metaRows);
+}
+
+// ── Antigravity (`agy`) ──
+
+async function fetchAntigravityQuotaPayload(): Promise<{
+  quota: ResolvedQuota<'antigravity'>;
+  installed: boolean;
+}> {
+  const installed = isAntigravityInstalled();
+  const quota = await resolveQuota({ providerId: 'antigravity' });
+  return { quota, installed };
+}
+
+async function antigravityQuotaAction(jsonOutput: boolean): Promise<void> {
+  const { quota } = await fetchAntigravityQuotaPayload();
+
+  if (!quota.available) {
+    process.exitCode = 1;
+    if (jsonOutput) {
+      process.stdout.write(JSON.stringify(quota, null, 2) + '\n');
+    } else {
+      printAntigravityQuotaError(quota);
+    }
+    return;
+  }
+
+  if (jsonOutput) {
+    process.stdout.write(JSON.stringify(quota, null, 2) + '\n');
+    return;
+  }
+
+  printAntigravityQuota(quota);
+}
+
+function printAntigravityQuotaError(quota: ResolvedQuota<'antigravity'>): void {
+  const descriptor = describeQuotaFailure(quota);
+  if (descriptor) {
+    const color =
+      descriptor.severity === 'warning'
+        ? chalk.yellow
+        : descriptor.severity === 'info'
+          ? chalk.cyan
+          : chalk.red;
+    process.stderr.write(color(quotaFailureText(descriptor)) + '\n');
+    return;
+  }
+  process.stderr.write(chalk.yellow(quota.error ?? ANTIGRAVITY_STATUSLINE_SETUP_HINT) + '\n');
+}
+
+function printAntigravityQuota(quota: ResolvedQuota<'antigravity'>): void {
+  const rows: QuotaTableRow[] = [];
+  if (quotaWindowApplies(quota.fiveHour)) {
+    rows.push({
+      label: quota.fiveHourLabel ?? '5-Hour',
+      utilization: quota.fiveHour.utilization,
+      projected: quota.projectedFiveHour,
+      resetsAt: quota.fiveHour.resetsAt,
+    });
+  }
+  if (quotaWindowApplies(quota.sevenDay)) {
+    rows.push({
+      label: quota.sevenDayLabel ?? 'Weekly',
+      utilization: quota.sevenDay.utilization,
+      projected: quota.projectedSevenDay,
+      resetsAt: quota.sevenDay.resetsAt,
+    });
+  }
+  for (const row of extraQuotaRows(quota)) {
+    rows.push({
+      label: row.label,
+      utilization: row.utilization,
+      projected: row.projected,
+      resetsAt: row.resetsAt,
+    });
+  }
+
+  const metaRows: QuotaMetaRow[] = [];
+  const source = sourceMetaRow(quota);
+  if (source) metaRows.push(source);
+
+  const title = quota.planLabel
+    ? `Antigravity Quota (plan: ${quota.planLabel})`
+    : 'Antigravity Quota';
+  printQuotaTable(title, rows, metaRows);
+}
+
 async function allQuotaAction(
   globalOpts: Record<string, unknown>,
   localOpts: Record<string, unknown>,
   jsonOutput: boolean,
 ): Promise<void> {
   const codexProvider = new CodexProvider();
-  // Self-heal the live Codex account once up front (before the fetch keys its
-  // snapshot) and reuse the resolved identity when printing below.
+  // Self-heal the live Codex & Gemini accounts once up front and reuse the
+  // resolved identities when printing below.
   const resolvedCodex = resolveActiveCodexAccount();
+  const resolvedGemini = resolveActiveGeminiAccount();
   // Match each provider's single-query policy; Codex always asks the API first.
-  const [{ quota: claude, peak }, codex, zai] = await Promise.all([
+  const [{ quota: claude, peak }, codex, zai, gemini, antigravity] = await Promise.all([
     fetchClaudeQuotaPayload(localOpts),
     fetchCodexQuotaPayload(codexProvider, globalOpts),
     fetchZaiQuotaPayload(localOpts),
+    fetchGeminiQuotaPayload(localOpts),
+    fetchAntigravityQuotaPayload(),
   ]);
-  if (!claude.available || !codex.available || (zai.detected && !zai.quota.available)) {
+  if (
+    !claude.available ||
+    !codex.available ||
+    (zai.detected && !zai.quota.available) ||
+    (gemini.detected && !gemini.quota.available)
+  ) {
     process.exitCode = 1;
   }
 
@@ -645,6 +861,8 @@ async function allQuotaAction(
           claude: { ...claude, peak },
           codex,
           zai: zai.quota,
+          gemini: gemini.quota,
+          antigravity: antigravity.quota,
         },
         null,
         2,
@@ -670,6 +888,26 @@ async function allQuotaAction(
     process.stderr.write(
       chalk.yellow(codex.error ?? 'Codex rate-limit data is unavailable.') + '\n',
     );
+  }
+
+  // Only show Gemini CLI when credentials or a cached snapshot exist.
+  if (gemini.detected || gemini.quota.available) {
+    process.stdout.write('\n' + chalk.bold('Gemini CLI\n'));
+    if (gemini.quota.available) {
+      printGeminiQuota(gemini.quota, resolvedGemini);
+    } else {
+      printGeminiQuotaError(gemini.quota);
+    }
+  }
+
+  // Show Antigravity whenever a status-line sample exists or Antigravity is installed.
+  if (antigravity.quota.available || antigravity.installed) {
+    process.stdout.write('\n' + chalk.bold('Antigravity\n'));
+    if (antigravity.quota.available) {
+      printAntigravityQuota(antigravity.quota);
+    } else {
+      printAntigravityQuotaError(antigravity.quota);
+    }
   }
 
   // Only show z.ai when API quota is available or z.ai traffic was detected.

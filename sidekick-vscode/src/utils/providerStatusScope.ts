@@ -1,5 +1,5 @@
-import type { ProviderServiceStatus } from 'sidekick-shared';
-export type DashboardSessionProviderId = 'claude-code' | 'opencode' | 'codex';
+import type { ProviderId, ProviderServiceStatus } from 'sidekick-shared';
+export type DashboardSessionProviderId = ProviderId;
 export interface ScopedProviderStatuses {
   claude: ProviderServiceStatus | null;
   openai: ProviderServiceStatus | null;

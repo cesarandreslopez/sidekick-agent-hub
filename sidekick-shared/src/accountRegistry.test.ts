@@ -68,6 +68,7 @@ describe('accountRegistry', { timeout: 30_000 }, () => {
       activeByProvider: {
         'claude-code': 'claude-1',
         codex: null,
+        gemini: null,
       },
       accounts: [
         {
@@ -219,7 +220,11 @@ describe('accountRegistry', { timeout: 30_000 }, () => {
         ),
       );
       expect(next.accounts.map((a) => a.id).sort()).toEqual(['c2', 'x1']);
-      expect(next.activeByProvider).toEqual({ 'claude-code': 'c2', codex: 'x1' });
+      expect(next.activeByProvider).toEqual({
+        'claude-code': 'c2',
+        codex: 'x1',
+        gemini: null,
+      });
       expect(reasons).toEqual(['local']);
 
       reasons.length = 0;

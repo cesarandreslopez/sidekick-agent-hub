@@ -1,6 +1,6 @@
 # Sidekick Agent Hub
 
-**See what your AI coding agents are doing, and what they cost.** Live monitoring for Claude Code, Codex and OpenCode sessions in VS Code, with the same views in your terminal.
+**See what your AI coding agents are doing, and what they cost.** Live monitoring for Claude Code, Codex, Gemini CLI, Antigravity and OpenCode sessions in VS Code, with the same views in your terminal.
 
 ![Sidekick in VS Code: Session Analytics and the Activity Map following a live session, the usage history, and the Accounts view](https://raw.githubusercontent.com/cesarandreslopez/sidekick-agent-hub/main/assets/demo/v1/vscode-tour.gif)
 
@@ -10,18 +10,20 @@ Coding agents work out of sight. Tokens burn in the background, the context wind
 - **What it costs**: tokens, cost, context fill, plan quota and five-hour billing blocks.
 - **What to keep**: tasks, decisions, notes and a handoff for the next session.
 
-Monitoring needs no proxy and no wrapper: keep running `claude`, `codex` or `opencode` as you do today, and open the **Agent Hub** icon in the activity bar.
+Monitoring needs no proxy and no wrapper: keep running `claude`, `codex`, `gemini`, `agy`, or `opencode` as you do today, and open the **Agent Hub** icon in the activity bar.
 
-| Provider                                                                                      | Inference | Session Monitoring | Cost                        |
-| --------------------------------------------------------------------------------------------- | --------- | ------------------ | --------------------------- |
-| **[Claude Max](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/claude-max/)** | Yes       | Yes                | Included in subscription    |
-| **[Claude API](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/claude-api/)** | Yes       | —                  | Per-token billing           |
-| **[OpenCode](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/opencode/)**     | Yes       | Yes                | Depends on provider         |
-| **[Codex CLI](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/codex/)**       | Yes       | Yes                | ChatGPT plan or API billing |
+| Provider                                                                                      | Inference | Session Monitoring | Cost                            |
+| --------------------------------------------------------------------------------------------- | --------- | ------------------ | ------------------------------- |
+| **[Claude Max](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/claude-max/)** | Yes       | Yes                | Included in subscription        |
+| **[Claude API](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/claude-api/)** | Yes       | —                  | Per-token billing               |
+| **[OpenCode](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/opencode/)**     | Yes       | Yes                | Depends on provider             |
+| **[Codex CLI](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/codex/)**       | Yes       | Yes                | ChatGPT plan or API billing     |
+| **[Gemini CLI](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/gemini/)**     | —         | Yes                | Free or Gemini Code Assist plan |
+| **[Antigravity](https://cesarandreslopez.github.io/sidekick-agent-hub/providers/gemini/)**    | —         | Yes                | Google AI / Antigravity plan    |
 
 ## Quick Start
 
-**Monitoring** needs nothing else: start a Claude Code, Codex or OpenCode session in your project and open **Agent Hub** in the activity bar. Sidekick finds the session and follows it live.
+**Monitoring** needs nothing else: start a Claude Code, Codex, Gemini CLI, Antigravity, or OpenCode session in your project and open **Agent Hub** in the activity bar. Sidekick finds the session and follows it live.
 
 **AI features** (completions, transforms, commit messages and the rest) use an inference provider:
 
@@ -79,11 +81,11 @@ Works with any Claude plan that includes Claude Code: Pro, Max, or Ultra.
 
 ### Know what it costs
 
-- **[Session Analytics](https://cesarandreslopez.github.io/sidekick-agent-hub/features/session-monitor/)** — the session's context window, your plan's 5-hour and weekly quota with projections, cost, tokens and cache, the open five-hour billing block, a **History** tab (by day, model and tool, with a previous-period overlay and a project filter) and a **Health** tab with doctor checks
+- **[Session Analytics](https://cesarandreslopez.github.io/sidekick-agent-hub/features/session-monitor/)** — the session's context window, your plan's quota with projections (Claude 5-hour/weekly, Codex rate limits, Gemini CLI 24-hour Pro/Flash buckets, Antigravity status-line quota, and z.ai, with a cross-provider switcher whenever 2+ subscriptions are detected), cost, tokens and cache, the open five-hour billing block, a **History** tab (by day, model and tool, with a previous-period overlay, project filter, and 13-week quota heatmap) and a **Health** tab with doctor checks
 
 ![Session Analytics: context window and quota gauges](https://raw.githubusercontent.com/cesarandreslopez/sidekick-agent-hub/main/assets/demo/v1/vscode-session.png)
 
-- **Accounts** — sidebar view of every saved Claude Code and Codex account grouped by provider with credential health, plus a status bar badge once an account is saved; switch, sign in again, open a terminal as an account, or undo from there. See [Account Switcher](https://cesarandreslopez.github.io/sidekick-agent-hub/features/account-switcher/)
+- **Accounts** — sidebar view of every saved Claude Code, Codex, and Gemini CLI account grouped by provider with credential health, plus a status bar badge once an account is saved; switch, sign in again, open a terminal as an account, or undo from there. See [Account Switcher](https://cesarandreslopez.github.io/sidekick-agent-hub/features/account-switcher/)
 
 ![Accounts view](https://raw.githubusercontent.com/cesarandreslopez/sidekick-agent-hub/main/assets/demo/v1/vscode-accounts.png)
 
@@ -144,7 +146,7 @@ Browse sessions, tasks, decisions, knowledge notes, live event streams, charts, 
 | Setting                                           | Default        | Description                                                                                                                                                                                                 |
 | ------------------------------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sidekick.inferenceProvider`                      | `auto`         | Provider: `auto`, `claude-max`, `claude-api`, `opencode`, `codex`                                                                                                                                           |
-| `sidekick.sessionProvider`                        | `auto`         | Session monitor: `auto`, `claude-code`, `opencode`, `codex`                                                                                                                                                 |
+| `sidekick.sessionProvider`                        | `auto`         | Session monitor: `auto`, `claude-code`, `opencode`, `codex`, `gemini`, `antigravity`                                                                                                                        |
 | `sidekick.inlineModel`                            | `auto`         | Model for completions (fast tier)                                                                                                                                                                           |
 | `sidekick.transformModel`                         | `auto`         | Model for transforms (powerful tier)                                                                                                                                                                        |
 | `sidekick.debounceMs`                             | `0`            | Delay before a triggered completion request is sent (ms)                                                                                                                                                    |

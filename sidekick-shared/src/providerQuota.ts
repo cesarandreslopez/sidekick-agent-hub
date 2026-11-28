@@ -20,4 +20,6 @@ export interface ProviderQuotaMap {
   claude?: ProviderQuotaState<'claude'>;
   codex?: ProviderQuotaState<'codex'>;
   zai?: ProviderQuotaState<'zai'>;
+  gemini?: ProviderQuotaState<'gemini'>;
+  antigravity?: ProviderQuotaState<'antigravity'>;
 }

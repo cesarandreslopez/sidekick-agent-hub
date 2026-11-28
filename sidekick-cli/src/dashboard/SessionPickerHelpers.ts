@@ -23,6 +23,8 @@ export const PROVIDER_BADGES: Record<ProviderId, { badge: string; color: string 
   'claude-code': { badge: 'CC', color: 'green' },
   opencode: { badge: 'OC', color: 'cyan' },
   codex: { badge: 'CX', color: 'yellow' },
+  gemini: { badge: 'GM', color: 'blue' },
+  antigravity: { badge: 'AG', color: 'magenta' },
 };
 
 const MAX_ITEMS = 50;

@@ -45,9 +45,21 @@ import { readQuotaSnapshot, writeQuotaSnapshot } from './quotaSnapshots';
 import type { QuotaSnapshotProviderId } from './quotaSnapshots';
 import { enrichZaiQuota, fetchZaiQuotaFromApi } from './zaiQuotaApi';
 import type { ZaiQuotaApiOptions } from './zaiQuotaApi';
+import {
+  enrichGeminiQuota,
+  fetchGeminiQuotaFromApi,
+  GEMINI_DAILY_WINDOW_MS,
+  type GeminiQuotaApiOptions,
+} from './geminiQuota';
+import { getActiveGeminiAccount, resolveActiveGeminiAccount } from './geminiProfiles';
+import {
+  ANTIGRAVITY_DEFAULT_ACCOUNT_ID,
+  ANTIGRAVITY_STATUSLINE_SETUP_HINT,
+  enrichAntigravityQuota,
+} from './antigravityQuota';
 
 /** Providers the resolver knows how to read. `opencode` callers map to `zai`. */
-export type QuotaResolveProviderId = 'claude-code' | 'codex' | 'zai';
+export type QuotaResolveProviderId = 'claude-code' | 'codex' | 'zai' | 'gemini' | 'antigravity';
 
 /** Which step of the precedence produced the answer. */
 export type QuotaResolution =
@@ -62,7 +74,11 @@ type RuntimeProviderFor<T extends QuotaResolveProviderId> = T extends 'claude-co
   ? 'claude'
   : T extends 'codex'
     ? 'codex'
-    : 'zai';
+    : T extends 'gemini'
+      ? 'gemini'
+      : T extends 'antigravity'
+        ? 'antigravity'
+        : 'zai';
 
 export interface ResolvedQuota<
   T extends QuotaResolveProviderId = QuotaResolveProviderId,
@@ -111,9 +127,14 @@ export interface ResolveQuotaOptions<T extends QuotaResolveProviderId = QuotaRes
   codexAccessToken?: string;
   /** z.ai credential discovery and API options. */
   zai?: ZaiQuotaApiOptions;
+  /** Gemini CLI credential discovery and API options. */
+  gemini?: GeminiQuotaApiOptions;
+  /** Gemini account resolution; defaults to the self-healing registry lookup. */
+  resolveGeminiAccount?: (options: { selfHeal?: boolean }) => ResolvedActiveAccount;
 }
 
 const ZAI_DEFAULT_ACCOUNT_ID = 'default';
+const GEMINI_DEFAULT_ACCOUNT_ID = 'default';
 const CLAUDE_NO_CREDENTIALS_ERROR = 'No OAuth token available';
 
 interface ResolvedIdentity {
@@ -155,6 +176,22 @@ function resolveIdentity(options: ResolveQuotaOptions): ResolvedIdentity {
         accountDetail: profile?.email,
       };
     }
+    case 'gemini': {
+      const account = (options.resolveGeminiAccount ?? resolveActiveGeminiAccount)({ selfHeal });
+      const saved = getActiveGeminiAccount();
+      return {
+        accountId:
+          options.accountId ?? account.registryAccountId ?? saved?.id ?? GEMINI_DEFAULT_ACCOUNT_ID,
+        codexAccount: null,
+        accountLabel: account.label ?? account.email ?? saved?.label,
+        accountDetail: account.email ?? saved?.email,
+      };
+    }
+    case 'antigravity':
+      return {
+        accountId: options.accountId ?? ANTIGRAVITY_DEFAULT_ACCOUNT_ID,
+        codexAccount: null,
+      };
     case 'zai':
       return { accountId: options.accountId ?? ZAI_DEFAULT_ACCOUNT_ID, codexAccount: null };
   }
@@ -197,7 +234,21 @@ function unavailableState(
     failureKind: 'unknown',
     providerId,
     capturedAt,
-    ...(providerId === 'codex' ? { fiveHourLabel: 'Primary', sevenDayLabel: 'Secondary' } : {}),
+    ...(providerId === 'codex'
+      ? { fiveHourLabel: 'Primary', sevenDayLabel: 'Secondary' }
+      : providerId === 'gemini'
+        ? {
+            fiveHour: { utilization: 0, resetsAt: '', windowMs: GEMINI_DAILY_WINDOW_MS },
+            sevenDay: {
+              utilization: 0,
+              resetsAt: '',
+              absent: true,
+              windowMs: GEMINI_DAILY_WINDOW_MS,
+            },
+            fiveHourLabel: 'Pro (24h)',
+            sevenDayLabel: 'Flash (24h)',
+          }
+        : {}),
   };
 }
 
@@ -235,6 +286,24 @@ async function fetchFromApi(
         accountId: identity.codexAccount?.providerAccountId,
         capturedAt,
       });
+    case 'gemini':
+      return fetchGeminiQuotaFromApi({
+        ...options.gemini,
+        fetchImpl: options.fetchImpl,
+        capturedAt,
+      });
+    case 'antigravity':
+      // Antigravity quota arrives via the zero-network official status-line probe;
+      // there is no external API call to make here.
+      return {
+        ...zeroWindows(),
+        available: false,
+        error: ANTIGRAVITY_STATUSLINE_SETUP_HINT,
+        failureKind: 'unknown',
+        providerId: 'antigravity',
+        source: 'cache',
+        capturedAt,
+      };
     case 'zai':
       return fetchZaiQuotaFromApi({ ...options.zai, fetchImpl: options.fetchImpl, capturedAt });
   }
@@ -269,6 +338,13 @@ function enrich<T extends QuotaResolveProviderId>(
       return enrichCodexQuota(state, identity.codexAccount) as ProviderQuotaState<
         RuntimeProviderFor<T>
       >;
+    case 'gemini':
+      return enrichGeminiQuota(state, {
+        label: identity.accountLabel,
+        email: identity.accountDetail,
+      }) as ProviderQuotaState<RuntimeProviderFor<T>>;
+    case 'antigravity':
+      return enrichAntigravityQuota(state) as ProviderQuotaState<RuntimeProviderFor<T>>;
     default:
       return enrichZaiQuota(state) as ProviderQuotaState<RuntimeProviderFor<T>>;
   }
@@ -351,7 +427,7 @@ export async function resolveQuota<T extends QuotaResolveProviderId>(
   }
 
   let apiState: QuotaState | null = null;
-  if (allowApi) {
+  if (allowApi && providerId !== 'antigravity') {
     apiState = await fetchFromApi(options, identity, capturedAt);
     if (apiState.available) {
       if (identity.accountId) {
@@ -384,9 +460,11 @@ export async function resolveQuota<T extends QuotaResolveProviderId>(
     apiState ??
       unavailableState(
         providerId,
-        stored
-          ? 'The last persisted quota sample was unavailable.'
-          : 'No quota data is available yet; run the provider once so a sample can be recorded.',
+        providerId === 'antigravity'
+          ? ANTIGRAVITY_STATUSLINE_SETUP_HINT
+          : stored
+            ? 'The last persisted quota sample was unavailable.'
+            : 'No quota data is available yet; run the provider once so a sample can be recorded.',
         capturedAt,
       ),
     'unavailable',

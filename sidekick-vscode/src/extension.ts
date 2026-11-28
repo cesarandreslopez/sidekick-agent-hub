@@ -1794,7 +1794,13 @@ export async function activate(context: vscode.ExtensionContext) {
       return;
     }
 
-    if (providerId !== 'claude-code' && providerId !== 'opencode' && providerId !== 'codex') {
+    if (
+      providerId !== 'claude-code' &&
+      providerId !== 'opencode' &&
+      providerId !== 'codex' &&
+      providerId !== 'gemini' &&
+      providerId !== 'antigravity'
+    ) {
       vscode.window.showErrorMessage(`Unknown session provider: ${providerId}`);
       return;
     }

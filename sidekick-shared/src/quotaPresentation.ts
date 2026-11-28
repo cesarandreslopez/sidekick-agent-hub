@@ -33,7 +33,18 @@ export function describeQuotaFailure(
   if (!quota || quota.available || !quota.failureKind) return null;
 
   const isCodex = quota.providerId === 'codex';
-  const apiName = isCodex ? 'Codex' : 'Anthropic';
+  const isGemini = quota.providerId === 'gemini';
+  const isAntigravity = quota.providerId === 'antigravity';
+  const isZai = quota.providerId === 'zai';
+  const apiName = isCodex
+    ? 'Codex'
+    : isGemini
+      ? 'Google Code Assist'
+      : isAntigravity
+        ? 'Antigravity'
+        : isZai
+          ? 'z.ai'
+          : 'Anthropic';
 
   switch (quota.failureKind) {
     case 'auth':
@@ -44,6 +55,27 @@ export function describeQuotaFailure(
           message: quota.error ?? 'The current Codex login could not be used.',
           detail: 'Run `codex login` to sign in, then retry quota refresh.',
           alertKey: `auth:${quota.httpStatus ?? 'no-credentials'}`,
+          isRetryable: false,
+        };
+      }
+      if (isGemini) {
+        return {
+          severity: 'error',
+          title: quota.httpStatus ? 'Gemini sign-in expired' : 'Gemini sign-in required',
+          message: quota.error ?? 'No usable Gemini CLI OAuth login was found.',
+          detail: 'Run `gemini` and sign in with Google, then retry quota refresh.',
+          alertKey: `gemini:auth:${quota.httpStatus ?? 'no-credentials'}`,
+          isRetryable: false,
+        };
+      }
+      if (isZai) {
+        return {
+          severity: 'error',
+          title: quota.httpStatus ? 'z.ai credentials rejected' : 'z.ai sign-in required',
+          message: quota.error ?? 'No z.ai credentials are available in this environment.',
+          detail:
+            'Sign in to OpenCode with z.ai or set ANTHROPIC_BASE_URL and ANTHROPIC_AUTH_TOKEN.',
+          alertKey: `zai:auth:${quota.httpStatus ?? 'no-credentials'}`,
           isRetryable: false,
         };
       }

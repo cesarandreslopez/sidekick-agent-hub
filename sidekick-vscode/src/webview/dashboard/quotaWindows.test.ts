@@ -144,5 +144,26 @@ describe('quotaSectionTooltip', () => {
       'Claude subscription usage limits',
     );
     expect(quotaSectionTooltip(ULTRA, 'codex')).toBe('Codex CLI rate limits');
+    expect(
+      quotaSectionTooltip(
+        {
+          providerId: 'gemini',
+          planLabel: 'Gemini Code Assist Standard',
+          fiveHour: { utilization: 10, resetsAt: '' },
+          sevenDay: { utilization: 5, resetsAt: '' },
+        },
+        'gemini',
+      ),
+    ).toBe('Gemini CLI (Gemini Code Assist Standard) 24-hour quota');
+    expect(
+      quotaSectionTooltip(
+        {
+          providerId: 'antigravity',
+          fiveHour: { utilization: 20, resetsAt: '' },
+          sevenDay: { utilization: 0, resetsAt: '', absent: true },
+        },
+        'antigravity',
+      ),
+    ).toBe('Antigravity subscription quota (from status-line probe)');
   });
 });

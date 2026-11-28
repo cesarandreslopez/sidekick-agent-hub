@@ -1,7 +1,7 @@
 /** Consumer-owned public status polling, coalescing and cancellation. */
 import * as vscode from 'vscode';
 import { fetchProviderServiceStatus } from 'sidekick-shared';
-import type { AccountProviderId, ProviderServiceStatus } from 'sidekick-shared';
+import type { ProviderServiceStatus, ServiceStatusProviderId } from 'sidekick-shared';
 import { log } from './Logger';
 
 export type { ProviderServiceStatus as ProviderStatusState };
@@ -13,7 +13,7 @@ export class ProviderStatusService implements vscode.Disposable {
   private _cachedOpenAIStatus: ProviderServiceStatus | null = null;
   private _refreshInterval: ReturnType<typeof setInterval> | null = null;
   private readonly pending = new Map<
-    AccountProviderId,
+    ServiceStatusProviderId,
     { controller: AbortController; promise: Promise<ProviderServiceStatus> }
   >();
   readonly onStatusUpdate = this._onStatusUpdate.event;
@@ -25,7 +25,7 @@ export class ProviderStatusService implements vscode.Disposable {
   fetchOpenAIStatus(): Promise<ProviderServiceStatus> {
     return this.fetchOne('codex');
   }
-  private fetchOne(provider: AccountProviderId): Promise<ProviderServiceStatus> {
+  private fetchOne(provider: ServiceStatusProviderId): Promise<ProviderServiceStatus> {
     const pending = this.pending.get(provider);
     if (pending) return pending.promise;
     const controller = new AbortController();

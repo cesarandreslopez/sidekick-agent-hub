@@ -18,6 +18,7 @@ export type AccountConsumerKind =
   | 'claude-desktop'
   | 'codex-cli'
   | 'codex-app'
+  | 'gemini-cli'
   | 'vscode-extension-host';
 
 export interface RunningAccountConsumer {
@@ -32,6 +33,7 @@ export interface RunningAccountConsumer {
 const PROBE_TIMEOUT_MS = 4000;
 const CLAUDE_NPM_ENTRY = /claude-code[\\/]cli\.js/;
 const CODEX_NPM_ENTRY = /(?:@openai[\\/]codex|codex[\\/]bin)[\\/].*codex\.js/;
+const GEMINI_NPM_ENTRY = /(?:@google[\\/]gemini-cli|gemini-cli)[\\/]/;
 
 interface ProcessRow {
   pid: number;
@@ -93,6 +95,13 @@ function matchRows(rows: ProcessRow[], names: string[]): RunningProcess[] {
       /(?:^|[\\/])Codex\.app[\\/]/.test(row.command + ' ' + row.args)
     )
       name = 'Codex';
+    if (
+      !name &&
+      wanted.has('gemini') &&
+      /^node(\.exe)?$/i.test(base) &&
+      GEMINI_NPM_ENTRY.test(row.args)
+    )
+      name = 'gemini';
     if (name) found.push({ pid: row.pid, name, command: row.command });
   }
   return found;
@@ -163,6 +172,7 @@ const CONSUMER_PROCESS_NAMES: Record<
   'claude-desktop': 'Claude',
   'codex-cli': 'codex',
   'codex-app': 'Codex',
+  'gemini-cli': 'gemini',
 };
 
 export const ACCOUNT_CONSUMER_REACHABILITY: Record<
@@ -188,6 +198,10 @@ export const ACCOUNT_CONSUMER_REACHABILITY: Record<
     reachability:
       'The Codex app shares the CLI login; restart it to pick up the switch. While running it can refresh and rotate the live token.',
   },
+  'gemini-cli': {
+    switched: true,
+    reachability: 'Running gemini sessions keep the previous account until restarted.',
+  },
   'vscode-extension-host': {
     switched: true,
     reachability:
@@ -212,11 +226,12 @@ function groupConsumers(
 }
 
 function kindsForProvider(
-  provider?: 'claude-code' | 'codex',
+  provider?: 'claude-code' | 'codex' | 'gemini',
 ): Array<Exclude<AccountConsumerKind, 'vscode-extension-host'>> {
   if (provider === 'claude-code') return ['claude-cli', 'claude-desktop'];
   if (provider === 'codex') return ['codex-cli', 'codex-app'];
-  return ['claude-cli', 'claude-desktop', 'codex-cli', 'codex-app'];
+  if (provider === 'gemini') return ['gemini-cli'];
+  return ['claude-cli', 'claude-desktop', 'codex-cli', 'codex-app', 'gemini-cli'];
 }
 
 /**
@@ -224,7 +239,7 @@ function kindsForProvider(
  * sentence to show for each. Optionally scoped to one provider.
  */
 export async function detectRunningAccountConsumers(
-  provider?: 'claude-code' | 'codex',
+  provider?: 'claude-code' | 'codex' | 'gemini',
 ): Promise<RunningAccountConsumer[]> {
   const kinds = kindsForProvider(provider);
   const processes = await findRunningProcesses(kinds.map((kind) => CONSUMER_PROCESS_NAMES[kind]));
@@ -233,7 +248,7 @@ export async function detectRunningAccountConsumers(
 
 /** Sync sibling of {@link detectRunningAccountConsumers}; blocks up to 4 s. */
 export function detectRunningAccountConsumersSync(
-  provider?: 'claude-code' | 'codex',
+  provider?: 'claude-code' | 'codex' | 'gemini',
 ): RunningAccountConsumer[] {
   const kinds = kindsForProvider(provider);
   const processes = findRunningProcessesSync(kinds.map((kind) => CONSUMER_PROCESS_NAMES[kind]));
@@ -261,14 +276,14 @@ export interface AccountConsumerScan {
 }
 /** Safety decisions must distinguish a failed process scan from an empty one. */
 export function inspectRunningAccountConsumersSync(
-  provider: 'claude-code' | 'codex',
+  provider: 'claude-code' | 'codex' | 'gemini',
 ): AccountConsumerScan {
   const kinds = kindsForProvider(provider);
   const result = inspectProcessesSync(kinds.map((kind) => CONSUMER_PROCESS_NAMES[kind]));
   return { ok: result.ok, consumers: groupConsumers(result.processes, kinds) };
 }
 export async function inspectRunningAccountConsumers(
-  provider: 'claude-code' | 'codex',
+  provider: 'claude-code' | 'codex' | 'gemini',
 ): Promise<AccountConsumerScan> {
   const kinds = kindsForProvider(provider);
   const result = await inspectProcesses(kinds.map((kind) => CONSUMER_PROCESS_NAMES[kind]));

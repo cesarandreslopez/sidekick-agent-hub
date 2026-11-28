@@ -190,6 +190,8 @@ const PROVIDER_LABELS: Record<ProviderId, string> = {
   'claude-code': 'claude',
   codex: 'codex',
   opencode: 'opencode',
+  gemini: 'gemini',
+  antigravity: 'antigravity',
 };
 
 function shortProject(project: string | null): string {

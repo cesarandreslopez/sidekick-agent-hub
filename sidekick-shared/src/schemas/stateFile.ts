@@ -53,7 +53,7 @@ export const stateFileQuotaSchema = z.object({
 }) satisfies z.ZodType<StateFileQuota>;
 
 export const stateFileAccountSchema = z.object({
-  providerId: z.enum(['claude-code', 'codex']),
+  providerId: z.enum(['claude-code', 'codex', 'gemini']),
   id: z.string().nullable(),
   label: z.string().nullable(),
 }) satisfies z.ZodType<StateFileAccount>;
@@ -98,6 +98,8 @@ export const sidekickStateFileSchema = z.object({
   quota: z.object({
     claude: stateFileQuotaSchema.nullable(),
     codex: stateFileQuotaSchema.nullable(),
+    gemini: stateFileQuotaSchema.nullable().optional(),
+    antigravity: stateFileQuotaSchema.nullable().optional(),
   }),
   context: stateFileContextSchema.nullable(),
   session: stateFileSessionSchema.nullable(),

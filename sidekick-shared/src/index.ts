@@ -1390,6 +1390,156 @@ export type {
   ZaiQuotaApiOptions,
   ZaiQuotaResolveOptions,
 } from './zaiQuotaApi';
+export {
+  GEMINI_DAILY_WINDOW_MS,
+  enrichGeminiQuota,
+  fetchGeminiQuotaFromApi,
+  geminiPlanLabel,
+  quotaStateFromGeminiBuckets,
+  resolveGeminiQuota,
+} from './geminiQuota';
+export type {
+  GeminiCodeAssistTier,
+  GeminiLoadCodeAssistResponse,
+  GeminiQuotaApiOptions,
+  GeminiQuotaBucket,
+  GeminiQuotaResolveOptions,
+  GeminiRetrieveUserQuotaResponse,
+} from './geminiQuota';
+export { GeminiQuotaWatcher } from './geminiQuotaWatcher';
+export type { GeminiQuotaWatcherOptions } from './geminiQuotaWatcher';
+export {
+  ANTIGRAVITY_DEFAULT_ACCOUNT_ID,
+  ANTIGRAVITY_STATUSLINE_SETUP_HINT,
+  enrichAntigravityQuota,
+  isAntigravityInstalled,
+  resolveAntigravityQuota,
+} from './antigravityQuota';
+export type { AntigravityQuotaResolveOptions } from './antigravityQuota';
+export {
+  decodeGeminiJwtPayload,
+  geminiIdentitiesMatch,
+  geminiRefreshFingerprint,
+  isGeminiAccessTokenExpired,
+  parseGeminiAuthIdentity,
+  parseGeminiAuthModeFromSettings,
+  parseGeminiGoogleAccounts,
+  parseGeminiOauthCreds,
+} from './geminiAuth';
+export type {
+  GeminiAuthIdentity,
+  GeminiAuthMode,
+  GeminiGoogleAccountsJson,
+  GeminiOauthCreds,
+} from './geminiAuth';
+export {
+  _resetGeminiOauthClientCache,
+  discoverGeminiOauthClient,
+  hasGeminiOauthCredentials,
+  readGeminiAccessToken,
+  readGeminiOauthCredentials,
+  refreshGeminiAccessToken,
+} from './geminiCredentials';
+export type {
+  DiscoverGeminiOauthClientOptions,
+  GeminiCredentialSource,
+  GeminiCredentialsRead,
+  GeminiOauthClientCredentials,
+  ReadGeminiAccessTokenResult,
+  ReadGeminiCredentialsOptions,
+  RefreshGeminiTokenOptions,
+  RefreshGeminiTokenResult,
+} from './geminiCredentials';
+export {
+  ensureGeminiLoginDirs,
+  ensureGeminiProfileDirs,
+  geminiCliHomeForDotDir,
+  getGeminiBackupAccountsPath,
+  getGeminiBackupPath,
+  getGeminiExecutionEnv,
+  getGeminiLoginDir,
+  getGeminiLoginDotDir,
+  getGeminiLoginHome,
+  getGeminiLoginsDir,
+  getGeminiLoginStatePath,
+  getGeminiMonitoringHomes,
+  getGeminiProfileDir,
+  getGeminiProfileDotDir,
+  getGeminiProfileHome,
+  getGeminiProfilesDir,
+  getGeminiProfileStatePath,
+  getSystemGeminiHome,
+  isSidekickGeminiHome,
+} from './geminiPaths';
+export {
+  addCurrentGeminiAccount,
+  cleanupAbandonedGeminiLogins,
+  discardGeminiLogin,
+  finalizeGeminiLogin,
+  getActiveGeminiAccount,
+  isGeminiLoginAuthenticated,
+  isLiveGeminiProfile,
+  listGeminiAccounts,
+  prepareGeminiLogin,
+  removeGeminiAccount,
+  resolveActiveGeminiAccount,
+  switchToGeminiAccount,
+  switchToGeminiAccountAsync,
+  syncGeminiLiveStateUnlocked,
+  withGeminiAuthSwapLock,
+} from './geminiProfiles';
+export type { GeminiAccountManagerResult } from './geminiProfiles';
+export {
+  ANTIGRAVITY_WORKSPACE_INDEX_FILE,
+  getAntigravityBrainDirs,
+  getAntigravityDataDirs,
+  getAntigravityWorkspaceIndexPath,
+  readAntigravityWorkspaceIndex,
+  recordAntigravityConversationWorkspace,
+} from './antigravityPaths';
+export type { AntigravityWorkspaceIndexEntry } from './antigravityPaths';
+export {
+  isAntigravityStatuslineObject,
+  parseAntigravityStatuslinePayload,
+  quotaFromAntigravityStatuslinePayload,
+} from './statusline/antigravityStatuslinePayload';
+export type {
+  AntigravityStatuslinePayload,
+  AntigravityStatuslineQuotaBucket,
+  QuotaFromAntigravityStatuslineOptions,
+} from './statusline/antigravityStatuslinePayload';
+export { GeminiProvider, geminiProviderFactory } from './providers/gemini';
+export type { GeminiProviderOptions } from './providers/gemini';
+export { AntigravityProvider, antigravityProviderFactory } from './providers/antigravity';
+export type { AntigravityProviderOptions } from './providers/antigravity';
+export {
+  GeminiJsonReader,
+  GeminiJsonlReader,
+  createGeminiSessionReader,
+  extractGeminiContentText,
+  extractGeminiMessageEvents,
+  parseGeminiSessionHead,
+} from './parsers/geminiParser';
+export type { GeminiSessionHeadInfo } from './parsers/geminiParser';
+export {
+  AntigravityJsonlReader,
+  extractAntigravityStepEvents,
+  extractAntigravityUserText,
+  parseAntigravityTranscriptHead,
+} from './parsers/antigravityParser';
+export type {
+  AntigravityStepContext,
+  AntigravityTranscriptHeadInfo,
+} from './parsers/antigravityParser';
+export type {
+  GeminiConversationRecord,
+  GeminiMessageRecord,
+  GeminiSessionMetadataRecord,
+  GeminiThought,
+  GeminiTokenBreakdown,
+  GeminiToolCall,
+} from './types/gemini';
+export type { AntigravityTranscriptStep, AntigravityTranscriptToolCall } from './types/antigravity';
 export { MultiProviderQuotaService } from './multiProviderQuotaService';
 export type { MultiProviderQuotaServiceOptions } from './multiProviderQuotaService';
 export { RUNTIME_QUOTA_PROVIDER_IDS } from './providerQuota';
@@ -1569,6 +1719,8 @@ export {
   claudeProviderQuotaStateSchema,
   codexProviderQuotaStateSchema,
   zaiProviderQuotaStateSchema,
+  geminiProviderQuotaStateSchema,
+  antigravityProviderQuotaStateSchema,
   providerQuotaMapSchema,
 } from './schemas/quota';
 
@@ -1679,7 +1831,9 @@ export type {
   ProviderFailureDiagnosis,
 } from './providerFailure';
 
+export { SERVICE_STATUS_PROVIDER_IDS } from './providerServiceStatusTypes';
 export type {
+  ServiceStatusProviderId,
   ProviderServiceSeverity,
   ProviderServiceComponent,
   ProviderServiceIncident,

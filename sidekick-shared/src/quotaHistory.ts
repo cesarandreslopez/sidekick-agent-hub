@@ -239,14 +239,16 @@ function sampleToQuotaState(sample: QuotaHistorySample): QuotaState {
 
 /**
  * Maps a runtime provider to the snapshot storage key.
- * `'zai'` is allowed at the storage layer even though it is not part of
- * `AccountProviderId` (z.ai has no full account management in v1).
+ * Monitored-only providers (`'zai'`, `'antigravity'`) are allowed at the
+ * storage layer even though they are not part of `AccountProviderId`.
  */
 function runtimeProviderToSnapshotProvider(
   runtime: QuotaHistoryRuntimeProvider,
-): 'claude-code' | 'codex' | 'zai' {
+): 'claude-code' | 'codex' | 'zai' | 'gemini' | 'antigravity' {
   if (runtime === 'claude') return 'claude-code';
   if (runtime === 'zai') return 'zai';
+  if (runtime === 'gemini') return 'gemini';
+  if (runtime === 'antigravity') return 'antigravity';
   return 'codex';
 }
 

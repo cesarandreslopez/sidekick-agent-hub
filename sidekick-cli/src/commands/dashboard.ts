@@ -37,6 +37,10 @@ import {
   getLastSwitch,
   undoLastSwitch,
   writeStateFile,
+  GeminiQuotaWatcher,
+  hasGeminiOauthCredentials,
+  isAntigravityInstalled,
+  resolveAntigravityQuota,
 } from 'sidekick-shared';
 import { applyClaudeSubagentMeta } from '../dashboard/subagentEvidence';
 import type {
@@ -48,7 +52,13 @@ import type {
   SessionEvent,
   SessionProviderBase,
 } from 'sidekick-shared';
-import { ClaudeCodeProvider, OpenCodeProvider, CodexProvider } from 'sidekick-shared';
+import {
+  ClaudeCodeProvider,
+  OpenCodeProvider,
+  CodexProvider,
+  GeminiProvider,
+  AntigravityProvider,
+} from 'sidekick-shared';
 import { resolveProvider } from '../cli';
 import { DashboardState } from '../dashboard/DashboardState';
 import type { DashboardMetrics } from '../dashboard/DashboardState';
@@ -105,6 +115,10 @@ function createProviderById(id: ProviderId) {
       return new OpenCodeProvider();
     case 'codex':
       return new CodexProvider({ includeCompressedRollouts: true });
+    case 'gemini':
+      return new GeminiProvider();
+    case 'antigravity':
+      return new AntigravityProvider();
     case 'claude-code':
     default:
       return new ClaudeCodeProvider();
@@ -442,6 +456,7 @@ export async function dashboardAction(_opts: Record<string, unknown>, cmd: Comma
 
   // Subscription quota polling
   const quotaService = new QuotaService();
+  const geminiQuotaWatcher = new GeminiQuotaWatcher();
 
   // Provider status polling, scoped to the page that matters for this provider
   const providerStatusService = new ProviderStatusService(activeProvider.id as DashboardProviderId);
@@ -578,6 +593,7 @@ export async function dashboardAction(_opts: Record<string, unknown>, cmd: Comma
   const staticRefreshInterval = setInterval(() => {
     void refreshStaticData('auto');
     refreshSubagentTokens();
+    refreshAntigravityQuota();
   }, STATIC_REFRESH_MS);
 
   // Subagents write their own transcripts, which the session watcher never
@@ -747,7 +763,9 @@ export async function dashboardAction(_opts: Record<string, unknown>, cmd: Comma
       .catch((err: unknown) => pushNotice(`Account switch failed: ${errorText(err)}`, 'error'));
   };
   const undoAccountSwitch = (): void => {
-    const withRecord = (['claude-code', 'codex'] as const).filter((p) => getLastSwitch(p));
+    const withRecord = (['claude-code', 'codex', 'gemini'] as const).filter((p) =>
+      getLastSwitch(p),
+    );
     if (withRecord.length === 0) {
       pushNotice('There is no account switch to undo.', 'info');
       scheduleRender();
@@ -755,7 +773,7 @@ export async function dashboardAction(_opts: Record<string, unknown>, cmd: Comma
     }
     if (withRecord.length > 1) {
       pushNotice(
-        'Both providers have a switch to undo; run `sidekick accounts undo --provider …`.',
+        'Multiple providers have a switch to undo; run `sidekick accounts undo --provider …`.',
         'info',
       );
       scheduleRender();
@@ -880,9 +898,7 @@ export async function dashboardAction(_opts: Record<string, unknown>, cmd: Comma
   // Threshold crossings are announced once per reset window, through the same
   // shared evaluator the VS Code extension uses.
   let quotaAlertMemory: QuotaAlertMemory = {};
-  quotaService.onUpdate((quota) => {
-    state.setQuota(quota);
-    writeDashboardState();
+  function evaluateAndNotifyQuota(quota: Parameters<typeof evaluateQuotaThresholds>[0]): void {
     const evaluated = evaluateQuotaThresholds(quota, DEFAULT_QUOTA_THRESHOLDS, quotaAlertMemory);
     quotaAlertMemory = evaluated.memory;
     for (const alert of evaluated.alerts) {
@@ -891,8 +907,43 @@ export async function dashboardAction(_opts: Record<string, unknown>, cmd: Comma
         alert.severity === 'critical' ? 'error' : 'warning',
       );
     }
+  }
+
+  quotaService.onUpdate((quota) => {
+    state.setQuota(quota);
+    writeDashboardState();
+    evaluateAndNotifyQuota(quota);
     scheduleRender();
   });
+
+  geminiQuotaWatcher.onUpdate((quota) => {
+    if (activeProvider.id === 'gemini') {
+      state.setQuota(quota);
+      evaluateAndNotifyQuota(quota);
+    } else if (quota.available) {
+      state.setSecondaryQuota('gemini', quota);
+    }
+    writeDashboardState();
+    scheduleRender();
+  });
+
+  function refreshAntigravityQuota(): void {
+    if (stopped) return;
+    if (activeProvider.id !== 'antigravity' && !isAntigravityInstalled()) return;
+    try {
+      const quota = resolveAntigravityQuota();
+      if (activeProvider.id === 'antigravity') {
+        state.setQuota(quota);
+        if (quota.available) evaluateAndNotifyQuota(quota);
+      } else if (quota.available) {
+        state.setSecondaryQuota('antigravity', quota);
+      }
+      writeDashboardState();
+      scheduleRender();
+    } catch {
+      // Best-effort local snapshot read
+    }
+  }
 
   // Public state.json for external tools (tmux, menu bars): written on the
   // billing-block tick and on quota updates, only when something changed.
@@ -908,17 +959,32 @@ export async function dashboardAction(_opts: Record<string, unknown>, cmd: Comma
               id: accounts.codex.accountId ?? null,
               label: accounts.codex.label ?? null,
             }
-          : accounts.claude.present
+          : providerId === 'gemini' && accounts.gemini?.present
             ? {
-                providerId: 'claude-code' as const,
-                id: accounts.claude.accountId ?? null,
-                label: accounts.claude.label ?? null,
+                providerId: 'gemini' as const,
+                id: accounts.gemini.accountId ?? null,
+                label: accounts.gemini.label ?? null,
               }
-            : null;
+            : accounts.claude.present
+              ? {
+                  providerId: 'claude-code' as const,
+                  id: accounts.claude.accountId ?? null,
+                  label: accounts.claude.label ?? null,
+                }
+              : accounts.gemini?.present
+                ? {
+                    providerId: 'gemini' as const,
+                    id: accounts.gemini.accountId ?? null,
+                    label: accounts.gemini.label ?? null,
+                  }
+                : null;
       const quota = quotaToStateFile(metrics.quota);
-      // File the sample under the provider that produced it; the dashboard's
-      // quota only ever comes from the active provider, so an unstamped sample
-      // is the active provider's.
+      const secondaryGemini = metrics.secondaryQuotas?.gemini
+        ? quotaToStateFile(metrics.secondaryQuotas.gemini)
+        : null;
+      const secondaryAntigravity = metrics.secondaryQuotas?.antigravity
+        ? quotaToStateFile(metrics.secondaryQuotas.antigravity)
+        : null;
       const quotaProviderId = metrics.quota?.providerId ?? providerId;
       const startedMs = metrics.sessionStartTime ? Date.parse(metrics.sessionStartTime) : NaN;
       writeStateFile({
@@ -927,6 +993,16 @@ export async function dashboardAction(_opts: Record<string, unknown>, cmd: Comma
         quota: {
           claude: quotaProviderId === 'claude-code' ? quota : null,
           codex: quotaProviderId === 'codex' ? quota : null,
+          ...(quotaProviderId === 'gemini'
+            ? { gemini: quota }
+            : secondaryGemini
+              ? { gemini: secondaryGemini }
+              : {}),
+          ...(quotaProviderId === 'antigravity'
+            ? { antigravity: quota }
+            : secondaryAntigravity
+              ? { antigravity: secondaryAntigravity }
+              : {}),
         },
         context: {
           usedPercentage: metrics.context.percent,
@@ -1020,6 +1096,7 @@ export async function dashboardAction(_opts: Record<string, unknown>, cmd: Comma
     }
     try {
       quotaService.stop();
+      geminiQuotaWatcher.dispose();
     } catch {
       /* ignore */
     }
@@ -1136,10 +1213,16 @@ export async function dashboardAction(_opts: Record<string, unknown>, cmd: Comma
 
   try {
     // Start quota polling + provider status polling + update check
-    // Only poll Claude OAuth quota for claude-code; Codex quota arrives via event stream
+    // Poll Claude OAuth quota for claude-code; Codex quota arrives via event stream;
+    // Gemini CLI quota polls when active or when Gemini OAuth credentials exist;
+    // Antigravity reads its local status-line snapshot with zero network calls.
     if (activeProvider.id === 'claude-code') {
       quotaService.start();
     }
+    if (activeProvider.id === 'gemini' || hasGeminiOauthCredentials()) {
+      geminiQuotaWatcher.start();
+    }
+    refreshAntigravityQuota();
     providerStatusService.start();
     updateCheckService.check();
 

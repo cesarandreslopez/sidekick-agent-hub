@@ -715,7 +715,7 @@ export interface PlanState {
   exitedAt?: Date;
 
   /** Which provider generated the plan */
-  source: 'claude-code' | 'opencode' | 'codex';
+  source: 'claude-code' | 'opencode' | 'codex' | 'gemini' | 'antigravity';
 
   /** The user prompt that triggered this plan */
   prompt?: string;

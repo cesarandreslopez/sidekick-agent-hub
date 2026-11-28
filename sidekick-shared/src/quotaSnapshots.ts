@@ -8,10 +8,10 @@ import { isAggregateCodexLimit } from './types/codex';
 
 /**
  * Storage key for a quota snapshot. Extends `AccountProviderId` with `'zai'`
- * because z.ai has no full account-management surface in v1, but the snapshot
- * store still needs a stable key for the z.ai quota cache.
+ * and `'antigravity'` because those providers have no multi-account switcher,
+ * yet the snapshot store still needs stable keys for their quota caches.
  */
-export type QuotaSnapshotProviderId = AccountProviderId | 'zai';
+export type QuotaSnapshotProviderId = AccountProviderId | 'zai' | 'antigravity';
 
 export interface QuotaSnapshotRecord {
   providerId: QuotaSnapshotProviderId;

@@ -25,6 +25,7 @@ import {
   refreshInactiveAccounts,
   removeAccount,
   removeCodexAccount,
+  removeGeminiAccount,
   repairClaudeCredentialStores,
   spawnAccountLogin,
   switchAccountAsync,
@@ -123,10 +124,12 @@ function now(ctx: AccountsContext): number {
 /** Fold live logins into the registry and tell the user what was learned. */
 export async function syncAndReport(ctx: AccountsContext): Promise<SyncReport> {
   const report = await syncLiveAccountState({ reason: 'manual' });
-  for (const [provider, entry] of [
-    ['claude-code', report.claude],
-    ['codex', report.codex],
-  ] as const) {
+  const entries = [
+    ['claude-code', report.claude] as const,
+    ['codex', report.codex] as const,
+    ...(report.gemini ? [['gemini', report.gemini] as const] : []),
+  ];
+  for (const [provider, entry] of entries) {
     if (entry.registered) {
       ctx.err(
         chalk.dim(
@@ -149,12 +152,17 @@ export async function listAction(ctx: AccountsContext): Promise<void> {
   const report = await syncAndReport(ctx);
   const all = views(ctx);
   if (ctx.json) {
-    const registeredNow = [report.claude.registered, report.codex.registered]
+    const registeredNow = [
+      report.claude.registered,
+      report.codex.registered,
+      report.gemini?.registered,
+    ]
       .filter((entry): entry is { id: string; email?: string } => Boolean(entry))
       .map((entry) => entry.id);
     const activeByProvider = {
       'claude-code': all.find((v) => v.providerId === 'claude-code' && v.isActive)?.id ?? null,
       codex: all.find((v) => v.providerId === 'codex' && v.isActive)?.id ?? null,
+      gemini: all.find((v) => v.providerId === 'gemini' && v.isActive)?.id ?? null,
     };
     ctx.out(JSON.stringify({ accounts: all, activeByProvider, registeredNow }, null, 2));
     return;
@@ -192,7 +200,7 @@ function pickNextAccount(ctx: AccountsContext, all: AccountView[]): AccountView 
       ctx,
       all.length === 0
         ? 'No saved accounts to switch between; run `sidekick accounts add` first.'
-        : 'Two providers have saved accounts; add --provider claude-code or --provider codex.',
+        : 'Multiple providers have saved accounts; add --provider claude-code, --provider codex, or --provider gemini.',
     );
     return null;
   }
@@ -242,7 +250,9 @@ export async function switchAction(
 }
 
 export async function undoAction(ctx: AccountsContext): Promise<void> {
-  const providers: AccountProviderId[] = ctx.provider ? [ctx.provider] : ['claude-code', 'codex'];
+  const providers: AccountProviderId[] = ctx.provider
+    ? [ctx.provider]
+    : ['claude-code', 'codex', 'gemini'];
   const withRecord = providers.filter((provider) => getLastSwitch(provider));
   if (withRecord.length === 0) {
     fail(ctx, 'There is no account switch to undo.');
@@ -251,7 +261,7 @@ export async function undoAction(ctx: AccountsContext): Promise<void> {
   if (withRecord.length > 1) {
     fail(
       ctx,
-      'Both providers have a switch to undo; add --provider claude-code or --provider codex.',
+      'Multiple providers have a switch to undo; add --provider claude-code, --provider codex, or --provider gemini.',
     );
     return;
   }
@@ -276,12 +286,16 @@ async function prompt(question: string, fallback = ''): Promise<string> {
 async function chooseProvider(ctx: AccountsContext): Promise<AccountProviderId | null> {
   if (ctx.provider) return ctx.provider;
   if (!ctx.interactive || ctx.json) {
-    fail(ctx, 'Choose a provider: --provider claude-code or --provider codex.');
+    fail(ctx, 'Choose a provider: --provider claude-code, --provider codex, or --provider gemini.');
     return null;
   }
-  const answer = await prompt(`Which provider?\n  1) Claude Code\n  2) Codex\nChoice [1]: `, '1');
+  const answer = await prompt(
+    `Which provider?\n  1) Claude Code\n  2) Codex\n  3) Gemini CLI\nChoice [1]: `,
+    '1',
+  );
   if (answer === '1' || /^claude/i.test(answer)) return 'claude-code';
   if (answer === '2' || /^codex/i.test(answer)) return 'codex';
+  if (answer === '3' || /^gemini/i.test(answer)) return 'gemini';
   fail(ctx, `Unknown choice "${answer}".`);
   return null;
 }
@@ -363,7 +377,8 @@ export async function addAction(
     label = await prompt('Label for this account (Enter to use the signed-in email): ');
   }
 
-  const cli = provider === 'codex' ? 'codex login' : 'claude auth login';
+  const cli =
+    provider === 'codex' ? 'codex login' : provider === 'gemini' ? 'gemini' : 'claude auth login';
   ctx.err(chalk.dim(`Opening ${cli} in an isolated profile — your current login is untouched.`));
   ctx.err(chalk.dim('Complete the sign-in in the browser; press Ctrl+C to cancel.'));
 
@@ -407,14 +422,21 @@ async function registerCurrentAction(
   label: string | undefined,
 ): Promise<void> {
   const report = await syncAndReport(ctx);
-  const entry = provider === 'codex' ? report.codex : report.claude;
+  const entry =
+    provider === 'codex'
+      ? report.codex
+      : provider === 'gemini'
+        ? (report.gemini ?? { warnings: [] })
+        : report.claude;
   const all = listAccountsWithHealth(provider, { now: now(ctx) });
   const live = all.find((v) => v.health.isLive) ?? all.find((v) => v.isActive);
   if (!live) {
+    const loginHint =
+      provider === 'codex' ? 'codex login' : provider === 'gemini' ? 'gemini' : 'claude';
     fail(
       ctx,
       entry.warnings[0] ??
-        `No live ${PROVIDER_NAMES[provider]} login found. Sign in with \`${provider === 'codex' ? 'codex login' : 'claude'}\` first.`,
+        `No live ${PROVIDER_NAMES[provider]} login found. Sign in with \`${loginHint}\` first.`,
     );
     return;
   }
@@ -426,7 +448,7 @@ async function registerCurrentAction(
         return;
       }
     } else {
-      const profile = listSavedAccountProfiles('codex').find((p) => p.id === live.id);
+      const profile = listSavedAccountProfiles(provider).find((p) => p.id === live.id);
       if (profile) {
         upsertSavedAccountProfile({
           ...profile,
@@ -470,7 +492,12 @@ export async function loginAction(ctx: AccountsContext, identifier: string): Pro
     process.exitCode = preflight.exitCode;
     return;
   }
-  const cli = account.providerId === 'codex' ? 'codex login' : 'claude auth login';
+  const cli =
+    account.providerId === 'codex'
+      ? 'codex login'
+      : account.providerId === 'gemini'
+        ? 'gemini'
+        : 'claude auth login';
   ctx.err(
     chalk.dim(`Opening ${cli} to sign in again as ${describe(account)}; press Ctrl+C to cancel.`),
   );
@@ -515,7 +542,11 @@ export async function removeAction(ctx: AccountsContext, identifier: string): Pr
     }
   }
   const result =
-    account.providerId === 'codex' ? removeCodexAccount(account.id) : removeAccount(account.id);
+    account.providerId === 'codex'
+      ? removeCodexAccount(account.id)
+      : account.providerId === 'gemini'
+        ? removeGeminiAccount(account.id)
+        : removeAccount(account.id);
   if (!result.success) {
     fail(ctx, result.error ?? 'Failed to remove account.');
     return;
@@ -533,9 +564,15 @@ export async function removeAction(ctx: AccountsContext, identifier: string): Pr
   } else {
     ctx.out(chalk.green('Removed ') + describe(account));
     if (account.isActive) {
+      const liveHomeLabel =
+        account.providerId === 'codex'
+          ? '~/.codex'
+          : account.providerId === 'gemini'
+            ? '~/.gemini'
+            : 'claude';
       ctx.out(
         chalk.dim(
-          `The live ${account.providerId === 'codex' ? '~/.codex' : 'claude'} login is unchanged; switch to another saved account when you are ready.`,
+          `The live ${liveHomeLabel} login is unchanged; switch to another saved account when you are ready.`,
         ),
       );
     }

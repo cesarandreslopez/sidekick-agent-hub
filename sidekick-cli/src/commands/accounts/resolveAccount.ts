@@ -61,6 +61,13 @@ export function parseProviderFilter(value: string | undefined): {
   if (!normalized || normalized === 'auto' || normalized === 'all') return {};
   if (normalized === 'claude' || normalized === 'claude-code') return { provider: 'claude-code' };
   if (normalized === 'codex') return { provider: 'codex' };
+  if (normalized === 'gemini' || normalized === 'gemini-cli') return { provider: 'gemini' };
   if (normalized === 'opencode') return { error: 'OpenCode account management is not supported.' };
-  return { error: `Unknown provider "${value}". Use claude-code, codex, or all.` };
+  if (normalized === 'antigravity' || normalized === 'agy') {
+    return {
+      error:
+        'Antigravity manages authentication via the OS keychain; account switching is not supported.',
+    };
+  }
+  return { error: `Unknown provider "${value}". Use claude-code, codex, gemini, or all.` };
 }
