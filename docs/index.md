@@ -26,7 +26,7 @@ The [Activity Map](features/activity-map.md) draws every tool call as it happens
 
 Tokens (cache included), estimated cost per model, how full the context window is, and how much of your plan's quota is left: five-hour and weekly limits for Claude, rate-limit windows for Codex, 24-hour Pro/Flash buckets for Gemini CLI, and live Antigravity quota from `agy` or a cached status-line snapshot. The current five-hour billing block shows its burn rate and where it will end up. Daily, weekly and monthly usage reports are computed from the session logs, so they also cover sessions from before you installed Sidekick, as long as the logs are still on disk.
 
-[Version 0.35.0](changelog.md#0350-2026-12-21) adds offline cost estimates for Claude Opus and Sonnet 5.6, GPT-6.3 Astra and Antigravity’s Gemini Carbon, Neon, Helium and Hydrogen. See the [per-model rates](configuration/model-resolution.md#offline-baseline) for cache discounts and long-context pricing.
+[Version 0.35.1](changelog.md#0351-2026-12-21) updates the VS Code extension’s [default models](configuration/model-resolution.md#tiers). Claude API and OpenCode now use Sonnet 5.6 for balanced tasks and Opus 5.6 for powerful tasks. Codex uses GPT-6.3 Astra for powerful tasks. Explicit model IDs stay in effect.
 
 ![Session tab: context window and 5-Hour / 7-Day quota gauges](images/demo/v1/vscode-session.png)
 

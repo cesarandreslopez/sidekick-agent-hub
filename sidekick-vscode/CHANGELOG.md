@@ -5,6 +5,14 @@ All notable changes to the Sidekick Agent Hub VS Code extension will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.1] - 2026-12-21
+
+### Changed
+
+- The VS Code extension now uses Sonnet 5.6 for the `balanced` tier and Opus 5.6 for `powerful` on Claude API and OpenCode. Codex uses GPT-6.3 Astra for `powerful`.
+- With `auto`, Claude API and OpenCode use Sonnet 5.6 for tasks such as reviews and commit messages. Code transforms use Opus 5.6 or GPT-6.3 Astra, depending on the provider.
+- Explicit model IDs, Claude Max aliases, all `fast` tiers and Codex’s `balanced` tier are unchanged.
+
 ## [0.35.0] - 2026-12-21
 
 The dashboard now estimates costs offline for Claude Opus and Sonnet 5.6, GPT-6.3 Astra (including Law and Healthcare), and Antigravity's Gemini Carbon, Neon, Helium and Hydrogen. Inference defaults are unchanged.

@@ -5,6 +5,10 @@ All notable changes to sidekick-shared will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.1] - 2026-12-21
+
+Version aligned with the VS Code extension and CLI. The extension uses the Sonnet 5.6, Opus 5.6 and GPT-6.3 Astra support introduced in 0.35.0. The shared API and pricing tables are unchanged.
+
 ## [0.35.0] - 2026-12-21
 
 Sidekick now estimates costs offline for Claude Opus and Sonnet 5.6, GPT-6.3 Astra (including Law and Healthcare), and Antigravity's Gemini Carbon, Neon, Helium and Hydrogen. Inference defaults are unchanged.

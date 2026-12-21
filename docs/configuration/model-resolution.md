@@ -25,20 +25,19 @@ flowchart TD
 | Tier       | Use Case                                               | Claude Model | Codex Model     |
 | ---------- | ------------------------------------------------------ | ------------ | --------------- |
 | `fast`     | Low latency, frequent calls (inline completions, docs) | Haiku 5.5    | `gpt-6-luna`    |
-| `balanced` | Quality/speed tradeoff (explanations, commits, review) | Sonnet 5.5   | `gpt-6.2-sol`   |
-| `powerful` | Highest quality (code transforms)                      | Opus 5.5     | `gpt-6.2-astra` |
+| `balanced` | Quality/speed tradeoff (explanations, commits, review) | Sonnet 5.6   | `gpt-6.2-sol`   |
+| `powerful` | Highest quality (code transforms)                      | Opus 5.6     | `gpt-6.3-astra` |
 
 The Claude column resolves per inference provider: `claude-max` passes the short
 names (`haiku` / `sonnet` / `opus`) to the CLI, while `claude-api` and `opencode`
-resolve to versioned IDs (`claude-haiku-5-5`, `claude-sonnet-5-5`,
-`claude-opus-5-5`, with an `anthropic/` prefix for OpenCode). Native Claude
+resolve to versioned IDs (`claude-haiku-5-5`, `claude-sonnet-5-6`,
+`claude-opus-5-6`, with an `anthropic/` prefix for OpenCode). Native Claude
 aliases follow the installed CLI's model mapping.
 
-These defaults were reviewed on November 11, 2026 against the
-[Anthropic model overview](https://platform.claude.com/docs/en/models/overview)
-and [OpenAI model guidance](https://developers.openai.com/api/docs/guides/latest-model).
-Opus 5.5 stays the powerful default: Fable 5.2 costs twice as much and its
-turns can run for minutes.
+In 0.35.1, the new defaults apply to `auto`, tier names and legacy names.
+A full model ID still takes precedence. For example, a commit message set to
+`auto` uses Sonnet 5.6 on Claude API, while a feature pinned to
+`claude-sonnet-5-5` keeps using Sonnet 5.5.
 
 ## Per-Feature Defaults
 
@@ -97,7 +96,7 @@ For backward compatibility, legacy Claude model names are mapped to tiers:
 
 ## Literal Model IDs
 
-To select a newer model without changing other features, set a full ID such as
+To select a particular model without changing other features, set a full ID such as
 `claude-sonnet-5-6`, `claude-opus-5-6` or `gpt-6.3-astra` on a provider that offers it.
 Sidekick passes the ID through unchanged. [Sonnet 5.6](https://platform.claude.com/docs/en/models/sonnet-5-6/migration-guide)
 keeps thinking enabled even for minimal effort. Antigravity is a session provider only.
@@ -110,10 +109,10 @@ for organizations verified through Anthropic's access programs. Fable and
 Mythos require 30-day data retention, so zero-data-retention organizations
 cannot use them.
 
-To keep the previous defaults, set `claude-haiku-4-5`, `claude-sonnet-5`,
-`gpt-6.1-sol`, or `gpt-6-astra` explicitly. The Codex tiers need a Codex CLI
-that offers `gpt-6-luna`, `gpt-6.2-sol` and `gpt-6.2-astra`; on an older CLI,
-set a literal ID such as `gpt-6.1-sol` or `gpt-6-sol`.
+To keep the 0.35.0 defaults or work around account availability, set the
+affected feature to `claude-sonnet-5-5` or `claude-opus-5-5` on Claude API,
+`anthropic/claude-sonnet-5-5` or `anthropic/claude-opus-5-5` on OpenCode,
+or `gpt-6.2-astra` on Codex.
 
 ## CLI Dashboard Summaries
 
