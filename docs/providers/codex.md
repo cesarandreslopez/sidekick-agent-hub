@@ -2,7 +2,7 @@
 
 Uses your authenticated Codex CLI for inference.
 
-Sidekick 0.35.0 recognizes `gpt-6.3-astra` in sessions. To use it for a feature, enter that ID in the feature’s model setting if your Codex account offers it. [Long-context rates](../configuration/model-resolution.md#offline-baseline) apply to the entire request above 272,000 prompt tokens. The context gauge uses the limit Codex reports for your account.
+In 0.35.1 the extension uses `gpt-6.3-astra` for the `powerful` tier, including code transforms set to `auto`. If your account lacks access, set the feature to `gpt-6.2-astra` or another available model ID. [Long-context rates](../configuration/model-resolution.md#offline-baseline) apply to the entire request above 272,000 prompt tokens. The context gauge uses the limit Codex reports for your account.
 
 ## Setup
 
@@ -18,7 +18,7 @@ Sidekick 0.35.0 recognizes `gpt-6.3-astra` in sessions. To use it for a feature,
 - Spawns the Codex CLI as a subprocess for each inference request
 - No SDK dependency — direct CLI invocation
 - Uses the Codex login or API credentials available to the CLI
-- Tiers resolve to `gpt-6-luna`, `gpt-6.2-sol` and `gpt-6.2-astra`; each feature passes its reasoning effort as `-c model_reasoning_effort` (`low`, or `medium` for code review and transforms)
+- Tiers resolve to `gpt-6-luna`, `gpt-6.2-sol` and `gpt-6.3-astra`; each feature passes its reasoning effort as `-c model_reasoning_effort` (`low`, or `medium` for code review and transforms)
 
 ## Session Monitoring
 

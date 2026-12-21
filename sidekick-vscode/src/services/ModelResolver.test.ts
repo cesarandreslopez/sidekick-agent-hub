@@ -19,14 +19,22 @@ describe('ModelResolver', () => {
       expect(resolveModel('auto', 'claude-max', 'unknownFeature')).toBe('sonnet');
     });
 
+    it('resolves "auto" for the Claude API', () => {
+      expect(resolveModel('auto', 'claude-api', 'inlineModel')).toBe('claude-haiku-5-5');
+      expect(resolveModel('auto', 'claude-api', 'commitMessageModel')).toBe('claude-sonnet-5-6');
+      expect(resolveModel('auto', 'claude-api', 'transformModel')).toBe('claude-opus-5-6');
+    });
+
     it('resolves "auto" for opencode provider', () => {
+      expect(resolveModel('auto', 'opencode', 'reviewModel')).toBe('anthropic/claude-sonnet-5-6');
+      expect(resolveModel('auto', 'opencode', 'transformModel')).toBe('anthropic/claude-opus-5-6');
       expect(resolveModel('auto', 'opencode', 'inlineModel')).toBe('anthropic/claude-haiku-5-5');
     });
 
     it('resolves "auto" for codex provider', () => {
       expect(resolveModel('auto', 'codex', 'inlineModel')).toBe('gpt-6-luna');
       expect(resolveModel('auto', 'codex', 'reviewModel')).toBe('gpt-6.2-sol');
-      expect(resolveModel('auto', 'codex', 'transformModel')).toBe('gpt-6.2-astra');
+      expect(resolveModel('auto', 'codex', 'transformModel')).toBe('gpt-6.3-astra');
     });
   });
 
@@ -36,11 +44,11 @@ describe('ModelResolver', () => {
     });
 
     it('maps sonnet -> balanced -> provider model (claude-api)', () => {
-      expect(resolveModel('sonnet', 'claude-api', 'inlineModel')).toBe('claude-sonnet-5-5');
+      expect(resolveModel('sonnet', 'claude-api', 'inlineModel')).toBe('claude-sonnet-5-6');
     });
 
     it('maps opus -> powerful -> provider model (claude-api)', () => {
-      expect(resolveModel('opus', 'claude-api', 'transformModel')).toBe('claude-opus-5-5');
+      expect(resolveModel('opus', 'claude-api', 'transformModel')).toBe('claude-opus-5-6');
     });
 
     it('maps haiku -> fast -> provider model (opencode)', () => {
@@ -48,7 +56,7 @@ describe('ModelResolver', () => {
     });
 
     it('maps opus -> powerful -> provider model (codex)', () => {
-      expect(resolveModel('opus', 'codex', 'transformModel')).toBe('gpt-6.2-astra');
+      expect(resolveModel('opus', 'codex', 'transformModel')).toBe('gpt-6.3-astra');
     });
 
     it('maps legacy fast and balanced names to the corresponding Codex tiers', () => {
@@ -63,11 +71,11 @@ describe('ModelResolver', () => {
     });
 
     it('resolves balanced tier for claude-api', () => {
-      expect(resolveModel('balanced', 'claude-api', 'inlineModel')).toBe('claude-sonnet-5-5');
+      expect(resolveModel('balanced', 'claude-api', 'inlineModel')).toBe('claude-sonnet-5-6');
     });
 
     it('resolves powerful tier for codex', () => {
-      expect(resolveModel('powerful', 'codex', 'inlineModel')).toBe('gpt-6.2-astra');
+      expect(resolveModel('powerful', 'codex', 'inlineModel')).toBe('gpt-6.3-astra');
     });
 
     it('honors explicit fast and balanced Codex tiers over the feature default', () => {
@@ -77,7 +85,17 @@ describe('ModelResolver', () => {
   });
 
   describe('full model ID passthrough', () => {
-    it('keeps the newest flagships available as explicit model choices', () => {
+    it.each([
+      ['claude-api', 'claude-sonnet-5-5'],
+      ['claude-api', 'claude-opus-5-5'],
+      ['opencode', 'anthropic/claude-sonnet-5-5'],
+      ['opencode', 'anthropic/claude-opus-5-5'],
+      ['codex', 'gpt-6.2-astra'],
+    ] as const)('preserves an explicit %s selection of %s', (provider, model) => {
+      expect(resolveModel(model, provider, 'transformModel')).toBe(model);
+    });
+
+    it('keeps other models available as explicit choices', () => {
       expect(resolveModel('gpt-6-astra', 'codex', 'inlineModel')).toBe('gpt-6-astra');
       expect(resolveModel('claude-fable-5-1', 'claude-api', 'inlineModel')).toBe(
         'claude-fable-5-1',

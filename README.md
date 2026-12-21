@@ -147,4 +147,4 @@ MIT — see [LICENSE](LICENSE). Portions of the session asset extraction feature
 
 ---
 
-**Version 0.35.0** adds offline cost estimates for Claude Opus and Sonnet 5.6, GPT-6.3 Astra and Antigravity’s Gemini Carbon, Neon, Helium and Hydrogen. See the [pricing table](https://cesarandreslopez.github.io/sidekick-agent-hub/configuration/model-resolution/#offline-baseline) and [changelog](CHANGELOG.md).
+**Version 0.35.1** updates the VS Code extension’s [default models](https://cesarandreslopez.github.io/sidekick-agent-hub/configuration/model-resolution/#tiers). Claude API and OpenCode now use Sonnet 5.6 for balanced tasks and Opus 5.6 for powerful tasks. Codex uses GPT-6.3 Astra for powerful tasks. Explicit model IDs stay in effect. See the [changelog](CHANGELOG.md) for all releases.
