@@ -5,6 +5,20 @@ All notable changes to the Sidekick Agent Hub CLI will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.35.0] - 2026-12-21
+
+Sidekick now estimates costs offline for Claude Opus and Sonnet 5.6, GPT-6.3 Astra (including Law and Healthcare), and Antigravity's Gemini Carbon, Neon, Helium and Hydrogen. Inference defaults are unchanged.
+
+### Added
+
+- Context limits, cache rates and model labels for the new IDs, including Antigravity effort suffixes. Astra switches to long-context rates above 272,000 prompt tokens.
+- Antigravity Orchestrator labels for Neon and Carbon. Mixed runs use individual model usage when available. An Orchestrator ID alone carries no blended price.
+
+### Fixed
+
+- Dated and effort-suffixed models use the most specific available price and published context limit, even with an older downloaded catalog.
+- Gemini CLI thinking tokens count once in cost estimates. The first usage report after upgrading reads each session once to rebuild the v5 cache. Gemini Argon uses its December standard rates.
+
 ## [0.34.2] - 2026-11-28
 
 Brings **Antigravity (`agy`)** quota to parity with Claude and Codex—working out of the box via `agy -p /usage`—and differentiates **Gemini** vs **Claude/GPT** buckets across every CLI view.

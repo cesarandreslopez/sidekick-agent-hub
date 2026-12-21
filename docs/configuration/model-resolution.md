@@ -63,13 +63,13 @@ feature. Each feature also asks for an effort (see
 Current models think by default and differ in what they accept, so the
 inference clients send per-model settings rather than one fixed request:
 
-| Model                   | `minimal` effort                       | `low` / `medium` effort                   |
-| ----------------------- | -------------------------------------- | ----------------------------------------- |
-| Haiku 5.5               | thinking `disabled`, effort `low`      | `output_config.effort`, `max_tokens` room |
-| Sonnet 5.5              | thinking `between_tools`, effort `low` | `output_config.effort`, `max_tokens` room |
-| Sonnet 5, Opus 5        | thinking `disabled`, effort `low`      | `output_config.effort`, `max_tokens` room |
-| Opus 5.5, Fable, Mythos | thinking stays on: effort `low`, room  | `output_config.effort`, `max_tokens` room |
-| Claude 4.x and older    | unchanged request                      | unchanged request                         |
+| Model                                   | `minimal` effort                       | `low` / `medium` effort                   |
+| --------------------------------------- | -------------------------------------- | ----------------------------------------- |
+| Haiku 5.5                               | thinking `disabled`, effort `low`      | `output_config.effort`, `max_tokens` room |
+| Sonnet 5.5                              | thinking `between_tools`, effort `low` | `output_config.effort`, `max_tokens` room |
+| Sonnet 5, Opus 5                        | thinking `disabled`, effort `low`      | `output_config.effort`, `max_tokens` room |
+| Opus 5.5/5.6, Sonnet 5.6, Fable, Mythos | thinking stays on: effort `low`, room  | `output_config.effort`, `max_tokens` room |
+| Claude 4.x and older                    | unchanged request                      | unchanged request                         |
 
 Thinking tokens count against `max_tokens`, so a model that may think gets up
 to 2,048 (low) or 8,192 (medium) extra tokens, capped at 16,000. No request
@@ -82,7 +82,7 @@ models reject.
 - **Claude Max** (`claude-max`): Claude Code's own effort level (`low`, or
   `medium` for review and transforms).
 - **Codex**: `-c model_reasoning_effort="low"` (or `"medium"`). `low` is the
-  floor: GPT-6.2 Sol and Astra, GPT-6.1 Sol and GPT-6 Astra reject `none`.
+  floor. GPT-6.3 Astra, GPT-6.2 Sol and Astra, GPT-6.1 Sol and GPT-6 Astra reject `none`.
 - **OpenCode**: no change; OpenCode's own provider settings apply.
 
 ## Legacy Names
@@ -97,7 +97,10 @@ For backward compatibility, legacy Claude model names are mapped to tiers:
 
 ## Literal Model IDs
 
-You can bypass the tier system entirely by setting a full model ID (e.g., `claude-sonnet-5-5` or `gpt-6.1-terra`). This is passed directly to the provider without any mapping.
+To select a newer model without changing other features, set a full ID such as
+`claude-sonnet-5-6`, `claude-opus-5-6` or `gpt-6.3-astra` on a provider that offers it.
+Sidekick passes the ID through unchanged. [Sonnet 5.6](https://platform.claude.com/docs/en/models/sonnet-5-6/migration-guide)
+keeps thinking enabled even for minimal effort. Antigravity is a session provider only.
 
 Use `claude-fable-5-2` for Anthropic's most capable widely released model
 ($8 / $40 per million input/output tokens) when your provider account supports
@@ -158,17 +161,31 @@ it is still used as it is, without tiers.
 
 ### Offline baseline
 
-The offline baseline was refreshed on November 19, 2026 for GPT-6.2 Sol, Astra
-and Astra Law, and for the promotional GPT-6 Rosalind and Astra Law rates (Astra
-Law now has a long-context tier). It was refreshed on November 11, 2026 for
-Claude Fable 5.2 and Mythos 5.2 / 5.1 / 5 / preview, GPT-6 Cyber, Rosalind and
-Astra Law, GPT-5.6 and GPT-5.5 Cyber, and o4-mini, with long-context tiers for
-the GPT-5.4+, GPT-6 and Haiku 5.5 models. It was refreshed on October 30, 2026 for
-GPT-6.1 Sol and Terra, Claude Sonnet 5.5 and Haiku 5.5, Gemini 4 Argon and 3.8
-Flash, DeepSeek Flash and V4 Pro, and GLM-5.3, Flash, and FlashX. It includes
-direct provider-qualified IDs and the accepted legacy DeepSeek Flash names.
+The December 21, 2026 update uses the following standard rates in USD per
+million tokens. Cache writes use the shortest published retention period.
+The CLI and extension use the same table, including when offline.
 
-GPT-5.6, GPT-6, GPT-6.1 and GPT-6.2 context windows are their maximum input,
+| Model                             | Input | Output | Cache read | Cache write |
+| --------------------------------- | ----: | -----: | ---------: | ----------: |
+| Claude Opus 5.6                   |    $4 |    $20 |      $0.20 |          $5 |
+| Claude Sonnet 5.6                 |    $2 |    $10 |      $0.10 |       $2.50 |
+| GPT-6.3 Astra, Law and Healthcare |    $8 |    $40 |      $0.40 |         $10 |
+| GPT-6.3 Astra variants above 272K |   $16 |    $60 |      $0.80 |         $20 |
+| Gemini Carbon and Argon           |    $4 |    $20 |      $0.20 |           — |
+| Gemini Neon                       |    $3 |    $15 |      $0.15 |           — |
+| Gemini Helium and Hydrogen        | $1.50 |  $7.50 |     $0.075 |           — |
+
+[Antigravity](https://antigravity.google/docs/models/) reports IDs such as
+`gemini-4-neon-xhigh`, `gemini-4-hydrogen-tiered-high` and `gemini-helium-medium`.
+Effort stays in the recorded ID. A suffixed ID inherits the longest matching
+price and published context prefix, with the downloaded catalog winning ties.
+Custom prices require an exact ID, including the effort suffix. Orchestrator
+combines a planner and executor, so Sidekick prices individual model calls
+when present and leaves an Orchestrator-only estimate unavailable.
+These estimates use API rates. Subscription quota and credits are separate.
+
+Claude 5.6 models have a 1,000,000-token window. The Gemini models above
+accept 1,048,576 input tokens. GPT-5.6, GPT-6, GPT-6.1, GPT-6.2 and GPT-6.3 context windows are their maximum input,
 922,000 tokens (the 1,050,000-token total window minus the 128,000-token output
 cap), which matches the catalog's `max_input_tokens`; GPT-5.5 and GPT-5.4 publish
 1,050,000 as their input limit. Codex sessions still show the smaller window
@@ -183,12 +200,12 @@ Verification sources:
   tokens; Sonnet 5.5 cache reads cost $0.10.
 - [OpenAI pricing](https://developers.openai.com/api/docs/pricing) and
   [latest-model guidance](https://developers.openai.com/api/docs/guides/latest-model):
-  GPT-6 and GPT-6.2 rates and the 272K long-context tier; account-specific
+  [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) rates and the 272K long-context tier; account-specific
   Codex limits can be smaller than the published windows.
 - The [LiteLLM catalog](https://github.com/BerriAI/litellm/blob/main/model_prices_and_context_window.json)
   cross-checks every rate and window above.
 - [Gemini pricing](https://ai.google.dev/gemini-api/docs/pricing),
-  [Argon limits](https://ai.google.dev/gemini-api/docs/models/gemini-4-argon), and
+  [Argon pricing](https://cloud.google.com/model-garden/pricing), and
   [Flash limits](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash).
 - [DeepSeek models and pricing](https://api-docs.deepseek.com/quick_start/pricing/).
 - [z.ai pricing](https://docs.z.ai/guides/overview/pricing),
@@ -199,8 +216,11 @@ Verification sources:
 
 Prices remain estimates at global standard rates. Cache-write rates use the
 shortest published retention period. DeepSeek baselines use peak rates;
-off-peak rates are half as much. Gemini Argon's introductory $2/$10
-input/output rates ($0.10 cached input) end on November 30, 2026, then double.
+off-peak rates are half as much. Argon's introductory rates ended November 30, 2026.
+Google [announced](https://aistudio.google.com/docs/pricing) separate Gemini 4 cache writes
+at 1.25 times the input rate starting January 12, 2027. The December baseline has
+no separate Gemini write charge. GPT-6.3 Astra Law's promotion runs through
+March 31, 2027 and Healthcare's runs at least through December 31, 2026.
 Gemini 3.8 Flash's introductory $0.75/$3.75 rates ($0.075 cached input) end on
 December 31, 2026, then double. GPT-6 Rosalind ($10/$50) and GPT-6 and GPT-6.2
 Astra Law ($10/$50 and $8/$40) are at promotional rates that OpenAI offers at
