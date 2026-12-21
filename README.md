@@ -147,4 +147,4 @@ MIT — see [LICENSE](LICENSE). Portions of the session asset extraction feature
 
 ---
 
-Latest release: **0.33.5**. See the [changelog](CHANGELOG.md) for every release.
+**Version 0.35.0** adds offline cost estimates for Claude Opus and Sonnet 5.6, GPT-6.3 Astra and Antigravity’s Gemini Carbon, Neon, Helium and Hydrogen. See the [pricing table](https://cesarandreslopez.github.io/sidekick-agent-hub/configuration/model-resolution/#offline-baseline) and [changelog](CHANGELOG.md).
