@@ -79,6 +79,19 @@ describe('quotaStateFromGeminiBuckets', () => {
     ]);
   });
 
+  it.each(['gemini-4-carbon', 'gemini-helium'])(
+    'includes %s in the busiest Pro bucket',
+    (modelId) => {
+      const state = quotaStateFromGeminiBuckets({
+        buckets: [
+          { modelId: 'gemini-4-neon', remainingFraction: 0.8 },
+          { modelId, remainingFraction: 0.1 },
+        ],
+      });
+      expect(state.fiveHour.utilization).toBe(90);
+    },
+  );
+
   it('marks sevenDay absent when only Pro buckets exist', () => {
     const state = quotaStateFromGeminiBuckets(
       {

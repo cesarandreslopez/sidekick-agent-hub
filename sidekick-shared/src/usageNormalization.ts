@@ -205,7 +205,8 @@ export function extractNormalizedUsage(event: SessionEvent): NormalizedUsage | n
     cacheReadTokens: usage.cache_read_input_tokens,
     cacheWriteTokens: usage.cache_creation_input_tokens,
     reasoningTokens: usage.reasoning_tokens,
-    reasoningIncludedInOutput: providerId === 'codex' || providerId === 'openai',
+    reasoningIncludedInOutput:
+      providerId === 'codex' || providerId === 'openai' || providerId === 'gemini',
     reportedCostUsd: usage.reported_cost,
     // An event's usage is one request's.
     singleRequest: true,

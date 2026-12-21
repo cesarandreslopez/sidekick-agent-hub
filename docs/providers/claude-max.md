@@ -2,6 +2,8 @@
 
 Uses your Claude subscription via the Claude Code CLI — no extra API cost.
 
+Sidekick 0.35.0 recognizes Opus 5.6 and Sonnet 5.6 in Claude Code sessions. The dashboard estimates usage at [standard API rates](../configuration/model-resolution.md#offline-baseline). Your subscription quota is tracked separately. Claude Code resolves the `opus` and `sonnet` aliases.
+
 !!! note "Plan names"
 
     The `claude-max` provider works with any Claude subscription that includes Claude Code: Pro, Max, or Ultra. On 2026-10-30 Anthropic renamed Max 5x to **Max** and Max 20x to **Ultra**; Ultra has no 5-hour session limit. Sidekick reads your plan from the Claude Code credentials and shows it in quota views.

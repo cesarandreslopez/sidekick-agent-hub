@@ -24,7 +24,15 @@ describe('anthropicRequestTuning', () => {
   });
 
   it('leaves thinking on with headroom where it cannot be disabled', () => {
-    for (const id of ['claude-opus-5-5', 'claude-fable-5-2', 'claude-mythos-5-2', 'fable']) {
+    for (const id of [
+      'claude-opus-5-5',
+      'claude-opus-5-6',
+      'claude-sonnet-5-6',
+      'anthropic/claude-sonnet-5.6',
+      'claude-fable-5-2',
+      'claude-mythos-5-2',
+      'fable',
+    ]) {
       const tuning = anthropicRequestTuning(id, { effort: 'minimal', maxTokens: 1024 });
       if (id === 'fable') {
         // A bare alias names no version: nothing is assumed about it.
@@ -105,6 +113,7 @@ describe('openAiReasoningEffort', () => {
     for (const id of [
       'gpt-6.2-sol',
       'gpt-6.2-astra',
+      'gpt-6.3-astra',
       'openai/gpt-6.2-astra-law',
       'gpt-6.1-sol',
       'gpt-6-astra',

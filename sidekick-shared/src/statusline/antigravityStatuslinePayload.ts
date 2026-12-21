@@ -334,7 +334,8 @@ function matchesActiveModel(id: string, modelId?: string): boolean {
   if (!modelId) return false;
   const modelLower = modelId.toLowerCase();
   const idLower = id.toLowerCase();
-  if (modelLower.includes('gemini')) return idLower.includes('gemini');
+  if (modelLower.includes('gemini') || modelLower.startsWith('orchestrator'))
+    return idLower.includes('gemini');
   if (
     modelLower.includes('claude') ||
     modelLower.includes('opus') ||

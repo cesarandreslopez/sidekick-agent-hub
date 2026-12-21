@@ -3,6 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { recordAntigravityConversationWorkspace } from '../antigravityPaths';
+import { calculateNormalizedUsageCost, extractNormalizedUsage } from '../usageNormalization';
 import { AntigravityProvider } from '../providers/antigravity';
 
 describe('AntigravityParser & AntigravityProvider', () => {
@@ -89,6 +90,12 @@ describe('AntigravityParser & AntigravityProvider', () => {
       cache_read_input_tokens: 15106,
       output_tokens: 396,
     });
+    const usage = extractNormalizedUsage(events[1])!;
+    expect(usage.model).toBe('gemini-4-neon-high');
+    expect(calculateNormalizedUsageCost({ usage }).costUsd).toBeCloseTo(
+      (9003 * 3 + 15106 * 0.15 + 396 * 15) / 1_000_000,
+      10,
+    );
     const toolUse = (
       events[1].message?.content as Array<{
         type: string;

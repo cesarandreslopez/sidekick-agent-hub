@@ -174,6 +174,7 @@ export function extractGeminiMessageEvents(
     const events: SessionEvent[] = [
       {
         type: 'assistant',
+        providerMetadata: { providerId: 'gemini', source: 'gemini-cli' },
         timestamp,
         ...(context.sessionId ? { sessionId: context.sessionId } : {}),
         message: {

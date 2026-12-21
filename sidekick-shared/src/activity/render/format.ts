@@ -37,6 +37,13 @@ export function shortActivityModel(model: string): string {
     .replace(/^[a-z0-9.-]+\//i, '')
     .replace(/\[1m\]$/i, '')
     .trim();
+  const gemini =
+    /^gemini-(?:4-)?(neon|carbon|helium|hydrogen|argon)(?:-tiered)?(?:-(low|medium|high|xhigh|none|max))?$/i.exec(
+      id,
+    );
+  if (gemini) return [gemini[1], gemini[2]].filter(Boolean).join(' ');
+  if (/^gemini-pro-orchestrator(?:-carbon|-neon)?$/i.test(id))
+    return id.endsWith('-neon') ? 'orch. neon' : 'orch. carbon';
   const claude = /^claude-([a-z]+)-(\d+)(?:[-.](\d{1,2}))?(?![\d])/i.exec(id);
   if (claude) return `${claude[1].toLowerCase()} ${claude[2]}${claude[3] ? `.${claude[3]}` : ''}`;
   const gpt = /^(gpt-[\d.]+)-([a-z]+)/i.exec(id);

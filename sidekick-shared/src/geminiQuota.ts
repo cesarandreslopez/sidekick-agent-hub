@@ -161,6 +161,8 @@ function bucketFamily(modelId: string): 'pro' | 'flash' | 'flash-lite' | 'other'
   if (
     lower.includes('pro') ||
     lower.includes('argon') ||
+    lower.includes('carbon') ||
+    lower.includes('helium') ||
     lower.includes('neon') ||
     lower.includes('ultra') ||
     lower.includes('hydrogen')

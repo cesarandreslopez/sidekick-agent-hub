@@ -74,6 +74,14 @@ describe('modelLabel', () => {
     expect(modelLabel('gpt-5.6-cyber')).toBe('GPT-5.6 Cyber');
   });
 
+  it('labels current provider IDs and agy effort levels', () => {
+    expect(modelLabel('gemini-4-carbon-high')).toBe('Gemini Carbon (high)');
+    expect(modelLabel('gemini-helium-medium')).toBe('Gemini Helium (medium)');
+    expect(modelLabel('gemini-pro-orchestrator')).toBe('Orchestrator (Carbon)');
+    expect(modelLabel('anthropic/claude-opus-5-6')).toBe('Opus 5.6');
+    expect(modelLabel('openai/gpt-6.3-astra-healthcare')).toBe('GPT-6.3 Astra Healthcare');
+  });
+
   it('shows unknown ids as is', () => {
     expect(modelLabel('deepseek-coder')).toBe('deepseek-coder');
   });

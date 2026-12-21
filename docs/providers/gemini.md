@@ -7,8 +7,9 @@ Sidekick monitors sessions and subscription quota for **both** Google coding age
 | **Google Gemini CLI**  | `gemini`      | `gemini-cli` | Google Cloud Code Assist API (`loadCodeAssist` + `retrieveUserQuota`)                               | `~/.gemini/tmp/<project>/chats/session-*.jsonl` (and legacy `.json`)             | Supported (`GEMINI_CLI_HOME` profiles) |
 | **Google Antigravity** | `antigravity` | `agy`        | Official `agy -p /usage --output-format json` CLI probe (plus optional `sidekick statusline` cache) | `~/.gemini/antigravity[-cli]/brain/<id>/.system_generated/logs/transcript.jsonl` | Not supported (OS-keychain-managed)    |
 
-!!! note "Monitoring and quota only in 0.34.0"
-Gemini CLI and Antigravity are session and quota providers. Sidekick's own inline-completion and summary inference provider (`sidekick.inferenceProvider`) continues to use `claude-max`, `claude-api`, `opencode`, or `codex`, and auto-detection skips `gemini` and `antigravity`.
+!!! note "Monitoring and quota only"
+
+    Gemini CLI and Antigravity are session and quota providers. Sidekick's own inline-completion and summary inference provider (`sidekick.inferenceProvider`) continues to use `claude-max`, `claude-api`, `opencode`, or `codex`, and auto-detection skips `gemini` and `antigravity`.
 
 ## Gemini CLI (`gemini` / `gemini-cli`)
 
@@ -19,13 +20,13 @@ Gemini CLI and Antigravity are session and quota providers. Sidekick's own inlin
 
 Sidekick calls Google Cloud Code Assist's `v1internal:loadCodeAssist` (to discover the Cloud AI Companion project and tier: `Free`, `Gemini Code Assist Standard`, or `Gemini Code Assist Enterprise`) and `v1internal:retrieveUserQuota` (for 24-hour per-model quota buckets):
 
-- **Headline gauges**: `Pro (24h)` (most constrained `gemini-*-pro*` bucket) and `Flash (24h)` (most constrained `gemini-*-flash*` bucket), with reset countdowns and end-of-window projections.
+- **Headline gauges**: `Pro (24h)` (most constrained Pro bucket, including Carbon, Neon, Helium, Hydrogen and Argon) and `Flash (24h)` (most constrained `gemini-*-flash*` bucket), with reset countdowns and end-of-window projections.
 - **Per-model breakdown**: Every individual model bucket is preserved in `limits[]` (`kind: 'daily_model'`) and rendered beneath the headline gauges in the CLI and VS Code dashboard.
 - **Automatic OAuth token refresh**: When the access token in `oauth_creds.json` has expired, Sidekick acquires a file lock and refreshes it if OAuth client credentials are configured (`GEMINI_OAUTH_CLIENT_ID` / `GEMINI_OAUTH_CLIENT_SECRET`) or discovered from your locally installed `gemini` CLI package. Sidekick never hardcodes Google OAuth secrets; if client credentials are unavailable, it falls back cleanly to any cached snapshot or prompts you to run `gemini` again.
 
 ### Session Monitoring
 
-Set `sidekick.sessionProvider` to `gemini` (or leave on `auto`) in VS Code, or pass `--provider gemini` / `--provider gemini-cli` on the CLI. Sidekick reads both streaming `session-*.jsonl` and legacy monolithic `session-*.json` transcripts under `~/.gemini/tmp/`, normalizing inclusive `tokens.input` (subtracting cached tokens to avoid double-counting) and separating `thoughts` tokens.
+Set `sidekick.sessionProvider` to `gemini` (or leave on `auto`) in VS Code, or pass `--provider gemini` / `--provider gemini-cli` on the CLI. Sidekick reads both streaming `session-*.jsonl` and legacy monolithic `session-*.json` transcripts under `~/.gemini/tmp/`, normalizing inclusive `tokens.input` (subtracting cached tokens to avoid double-counting) and counting `thoughts` once in billable output. Version 0.35.0 rebuilds the usage cache on first use to correct earlier totals.
 
 ### Multi-Account Management
 
@@ -43,6 +44,12 @@ sidekick accounts undo --provider gemini
 Each saved profile stores an isolated `GEMINI_CLI_HOME` backup under `~/.config/sidekick/accounts/gemini/`. Switching swaps `oauth_creds.json` and `google_accounts.json` atomically into your live Gemini home.
 
 ## Antigravity (`antigravity` / `agy`)
+
+### Model costs
+
+Version 0.35.0 includes [offline rates](../configuration/model-resolution.md#offline-baseline) for Gemini Carbon, Neon, Helium and Hydrogen. Run `agy models` to see your available options. Effort variants such as `gemini-4-neon-xhigh` use the base model’s token rates.
+
+Orchestrator can use different models for planning and execution. Sidekick estimates each call when the transcript identifies the model. When only the Orchestrator ID is available, the cost stays unknown.
 
 ### Subscription Quota (`agy -p /usage` + Optional `statusLine` Cache)
 

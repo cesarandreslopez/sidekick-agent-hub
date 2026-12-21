@@ -2,6 +2,8 @@
 
 Uses your authenticated Codex CLI for inference.
 
+Sidekick 0.35.0 recognizes `gpt-6.3-astra` in sessions. To use it for a feature, enter that ID in the feature’s model setting if your Codex account offers it. [Long-context rates](../configuration/model-resolution.md#offline-baseline) apply to the entire request above 272,000 prompt tokens. The context gauge uses the limit Codex reports for your account.
+
 ## Setup
 
 1. Install Codex CLI globally:

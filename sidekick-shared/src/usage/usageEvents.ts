@@ -24,7 +24,7 @@
  * the same scanner as `collectPromptHistory()`, so usage joins prompt history
  * on `(provider, sessionId, ordinal)`.
  *
- * Cache files are named per cache version (`<provider>--<session>.v4.json`)
+ * Cache files are named per cache version (`<provider>--<session>.v5.json`)
  * so readers of different versions sharing the directory never overwrite each
  * other's files; pruning ages out every version's files alike.
  *
@@ -95,8 +95,9 @@ import { createSessionProvidersFrom } from '../providers/sessionProviderRegistry
  * (0.33.1 adds partial entries to v4 without a bump: their fingerprint,
  * `partial:<fingerprint>`, never matches a session's, so earlier v4 readers
  * treat them as a miss and overwrite them.)
+ * v5: Gemini CLI output includes thinking, so rebuild cached billable totals.
  */
-export const USAGE_CACHE_VERSION = 4;
+export const USAGE_CACHE_VERSION = 5;
 /**
  * Most-recently-used cache files kept on disk. Sized for a busy month of
  * sessions (files are a few KB each); a collection larger than this still

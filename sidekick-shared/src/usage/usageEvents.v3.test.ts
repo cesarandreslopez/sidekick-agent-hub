@@ -168,24 +168,24 @@ describe('usage cache files', () => {
     writeJsonl(claudeFile(repo, 's1'), [claudeUser('hello', 1), claudeAssistant('msg_1', 2)]);
     const provider = claude();
     const first = await collectUsageEvents({ providers: [provider] });
-    expect(USAGE_CACHE_VERSION).toBe(4);
-    expect(cacheFiles()).toEqual(['claude-code--s1.v4.json']);
+    expect(USAGE_CACHE_VERSION).toBe(5);
+    expect(cacheFiles()).toEqual(['claude-code--s1.v5.json']);
 
     // What 0.28 wrote (version 2, unversioned name) and what 0.29 to 0.32.0
     // wrote (version 3, `.v3.json`), both with the same fingerprint.
-    const v4Path = path.join(getUsageCacheDir(), 'claude-code--s1.v4.json');
+    const v5Path = path.join(getUsageCacheDir(), 'claude-code--s1.v5.json');
     const v3Path = path.join(getUsageCacheDir(), 'claude-code--s1.v3.json');
     const v2Path = path.join(getUsageCacheDir(), 'claude-code--s1.json');
-    const v4 = JSON.parse(fs.readFileSync(v4Path, 'utf8'));
+    const v5 = JSON.parse(fs.readFileSync(v5Path, 'utf8'));
     const v3Content = JSON.stringify({
-      ...v4,
+      ...v5,
       version: 3,
-      events: v4.events.map(({ rp: _rp, ...event }: Record<string, unknown>) => event),
+      events: v5.events.map(({ rp: _rp, ...event }: Record<string, unknown>) => event),
     });
     const v2Content = JSON.stringify({
-      ...v4,
+      ...v5,
       version: 2,
-      events: v4.events.map(({ t, m, i, o, cw, cr, bo, tt }: Record<string, unknown>) => ({
+      events: v5.events.map(({ t, m, i, o, cw, cr, bo, tt }: Record<string, unknown>) => ({
         t,
         m,
         i,
@@ -200,12 +200,16 @@ describe('usage cache files', () => {
     const olderFiles: Array<[string, string]> = [
       [v2Path, v2Content],
       [v3Path, v3Content],
+      [
+        path.join(getUsageCacheDir(), 'claude-code--s1.v4.json'),
+        JSON.stringify({ ...v5, version: 4 }),
+      ],
     ];
     for (const [file, content] of olderFiles) {
       fs.writeFileSync(file, content);
       fs.utimesSync(file, old, old);
     }
-    fs.unlinkSync(v4Path);
+    fs.unlinkSync(v5Path);
 
     const second = await collectUsageEvents({ providers: [provider] });
     expect(second.cacheMisses).toBe(1);
@@ -215,6 +219,7 @@ describe('usage cache files', () => {
       'claude-code--s1.json',
       'claude-code--s1.v3.json',
       'claude-code--s1.v4.json',
+      'claude-code--s1.v5.json',
     ]);
     for (const [file, content] of olderFiles) {
       expect(fs.readFileSync(file, 'utf8')).toBe(content);
@@ -246,7 +251,7 @@ describe('usage cache files', () => {
       'claude-code--b.v3.json',
       'codex--c.v3.json',
       'codex--d.json',
-      'codex--e.v4.json',
+      'codex--e.v5.json',
     ];
     names.forEach((name, index) => {
       const filePath = path.join(dir, name);
@@ -258,7 +263,7 @@ describe('usage cache files', () => {
     expect(fs.readdirSync(dir).sort()).toEqual([
       'codex--c.v3.json',
       'codex--d.json',
-      'codex--e.v4.json',
+      'codex--e.v5.json',
     ]);
   });
 });

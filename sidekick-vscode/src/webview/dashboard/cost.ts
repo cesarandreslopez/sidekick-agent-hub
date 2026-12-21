@@ -9,7 +9,11 @@
  * @module webview/dashboard/cost
  */
 
-import { formatCost as sharedFormatCost, parseModelId } from 'sidekick-shared/pricing';
+import {
+  formatCost as sharedFormatCost,
+  parseModelId,
+  shortModelName,
+} from 'sidekick-shared/pricing';
 
 /**
  * `$0.0123` / `$1.23`, `$0.00` for nothing spent, or `—` for a missing
@@ -65,6 +69,7 @@ function capitalize(value: string): string {
  */
 export function modelLabel(modelId: string): string {
   const parsed = parseModelId(modelId);
+  if (parsed?.provider === 'google') return shortModelName(modelId);
   if (parsed?.provider === 'anthropic') return `${capitalize(parsed.family)} ${parsed.version}`;
   if (parsed?.family === 'gpt') {
     let version = parsed.version;
