@@ -614,14 +614,14 @@ describe('cache writes on models with no write rate', () => {
   });
 
   it('keeps other providers’ zero write rates at zero', () => {
-    // glm-5.3: $1.40 input, no write rate; gemini-4-argon: $2 input.
+    // glm-5.3: $1.40 input, no write rate; gemini-4-argon: $4 input.
     expect(calculateNormalizedUsageCost({ usage: disjointWrites('glm-5.3') }).costUsd).toBeCloseTo(
       1.4,
       9,
     );
     expect(
       calculateNormalizedUsageCost({ usage: disjointWrites('gemini-4-argon') }).costUsd,
-    ).toBeCloseTo(2, 9);
+    ).toBeCloseTo(4, 9);
     for (const model of [
       'deepseek-chat',
       'openrouter/z-ai/glm-5.3',

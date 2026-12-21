@@ -107,6 +107,14 @@ describe('antigravityStatuslinePayload', () => {
     expect(fromAccount?.planLabel).toBe('Google AI Pro');
   });
 
+  it('selects the Gemini pool for a named Orchestrator', () => {
+    const payload = parseAntigravityStatuslinePayload(sampleJson)!;
+    payload.model = { id: 'Orchestrator (Neon)' };
+    // The competing short window comes first, so the model must break the tie.
+    payload.quotaBuckets.unshift({ ...payload.quotaBuckets[0], id: '3p-5h' });
+    expect(quotaFromAntigravityStatuslinePayload(payload)?.fiveHourLabel).toBe('5-Hour (Gemini)');
+  });
+
   it('prefers active buckets over unused epoch-0 buckets and strips 1970 sentinel resets', () => {
     const now = new Date('2026-11-28T14:03:18.528Z');
     const realPayload = JSON.stringify({

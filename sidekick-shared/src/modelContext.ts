@@ -33,6 +33,39 @@ import { ownValue, setOwnValue } from './ownKey';
 
 /** Known model context window sizes (in tokens); current models verified 2026-11-11. */
 const MODEL_CONTEXT_SIZES: Record<string, number> = {
+  // December 2026 additions. Codex reports a smaller account-specific window.
+  'claude-opus-5-6': 1_000_000,
+  'anthropic/claude-opus-5-6': 1_000_000,
+  'claude-opus-5.6': 1_000_000,
+  'anthropic/claude-opus-5.6': 1_000_000,
+  'claude-sonnet-5-6': 1_000_000,
+  'anthropic/claude-sonnet-5-6': 1_000_000,
+  'claude-sonnet-5.6': 1_000_000,
+  'anthropic/claude-sonnet-5.6': 1_000_000,
+  'gpt-6.3-astra': 922_000,
+  'openai/gpt-6.3-astra': 922_000,
+  'gpt-6.3-astra-law': 922_000,
+  'openai/gpt-6.3-astra-law': 922_000,
+  'gpt-6.3-astra-healthcare': 922_000,
+  'openai/gpt-6.3-astra-healthcare': 922_000,
+  'gemini-4-carbon': 1_048_576,
+  'gemini/gemini-4-carbon': 1_048_576,
+  'google/gemini-4-carbon': 1_048_576,
+  'gemini-4-argon': 1_048_576,
+  'gemini/gemini-4-argon': 1_048_576,
+  'google/gemini-4-argon': 1_048_576,
+  'gemini-4-neon': 1_048_576,
+  'gemini/gemini-4-neon': 1_048_576,
+  'google/gemini-4-neon': 1_048_576,
+  'gemini-helium': 1_048_576,
+  'gemini/gemini-helium': 1_048_576,
+  'google/gemini-helium': 1_048_576,
+  'gemini-4-helium': 1_048_576,
+  'gemini/gemini-4-helium': 1_048_576,
+  'google/gemini-4-helium': 1_048_576,
+  'gemini-4-hydrogen': 1_048_576,
+  'gemini/gemini-4-hydrogen': 1_048_576,
+  'google/gemini-4-hydrogen': 1_048_576,
   // Published API limits verified 2026-11-11; GLM's API documents 1M even
   // though local weights may support more. Catalog/observed overrides win.
   // GPT-5.6, GPT-6, GPT-6.1 and GPT-6.2 values are the maximum *input* (the
@@ -68,12 +101,6 @@ const MODEL_CONTEXT_SIZES: Record<string, number> = {
   'anthropic/claude-haiku-5-5': 1_000_000,
   'claude-haiku-5.5': 1_000_000,
   'anthropic/claude-haiku-5.5': 1_000_000,
-  'gemini-4-argon': 1_048_576,
-  'gemini/gemini-4-argon': 1_048_576,
-  'gemini-4-neon': 1_048_576,
-  'gemini/gemini-4-neon': 1_048_576,
-  'gemini-4-hydrogen': 1_048_576,
-  'gemini/gemini-4-hydrogen': 1_048_576,
   'gemini-3.8-flash': 1_048_576,
   'gemini/gemini-3.8-flash': 1_048_576,
   'deepseek-flash': 1_000_000,
@@ -379,9 +406,15 @@ export function resolveModelContextWindow(modelId?: string): ResolvedModelContex
   );
   const catalogPrefix = firstMatch((id) => prefixWindowMatch(catalogTable, catalogSortedKeys, id));
   const staticPrefix = firstMatch((id) => prefixWindowMatch(MODEL_CONTEXT_SIZES, SORTED_KEYS, id));
-  const published = catalogExact ?? staticExact ?? catalogPrefix ?? staticPrefix;
+  // Match pricing's specificity rule without displacing observed account limits.
+  const publishedPrefix =
+    staticPrefix &&
+    (!catalogPrefix || staticPrefix.matchedModelId.length > catalogPrefix.matchedModelId.length)
+      ? staticPrefix
+      : catalogPrefix;
+  const published = catalogExact ?? staticExact ?? publishedPrefix;
   const effective =
-    observedExact ?? catalogExact ?? staticExact ?? observedPrefix ?? catalogPrefix ?? staticPrefix;
+    observedExact ?? catalogExact ?? staticExact ?? observedPrefix ?? publishedPrefix;
 
   return {
     modelId: rawModelId,
@@ -413,7 +446,7 @@ export function resolveModelContextWindow(modelId?: string): ResolvedModelContex
  * Lookup order:
  * 1. Explicit "[1m]" suffix (Claude Code's 1M-variant marker) → 1_000_000
  * 2. Exact match, most-trusted layer first: observed → catalog → static
- * 3. Longest-prefix match, same layer order
+ * 3. Observed prefix, then longest published prefix (catalog wins ties)
  *    (e.g. "claude-opus-4-6-20250414" → "claude-opus-4-6")
  * 4. DEFAULT_CONTEXT_WINDOW
  *

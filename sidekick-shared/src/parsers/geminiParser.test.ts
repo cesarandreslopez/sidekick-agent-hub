@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { extractNormalizedUsage } from '../usageNormalization';
 import { GeminiProvider } from '../providers/gemini';
 
 describe('GeminiParser & GeminiProvider', () => {
@@ -80,6 +81,11 @@ describe('GeminiParser & GeminiProvider', () => {
       cache_read_input_tokens: 400,
       output_tokens: 200,
       reasoning_tokens: 80,
+    });
+    expect(extractNormalizedUsage(assistant)).toMatchObject({
+      billableOutputTokens: 200,
+      reasoningTokens: 80,
+      totalTokens: 1200,
     });
     const toolUse = (assistant.message?.content as Array<{ type: string; name?: string }>).find(
       (b) => b.type === 'tool_use',

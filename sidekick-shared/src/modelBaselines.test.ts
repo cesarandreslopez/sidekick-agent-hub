@@ -6,6 +6,9 @@ import {
   resolveModelPricing,
   resolvePricingTier,
   getModelInfo,
+  getModelDisplayInfo,
+  canonicalModelId,
+  sortModelIds,
   _clearPricingOverrides,
   _setPricingOverrides,
   _clearImportedResolvedPricing,
@@ -19,11 +22,12 @@ import {
   _clearImportedResolvedContextWindows,
 } from './modelContext';
 import { exportResolvedModelCatalog, importResolvedModelCatalog } from './modelCatalog';
+import { priceProviderUsage } from './usageNormalization';
 import { hydratePricingCatalog } from './pricingCatalog';
 
-// Expected published API baselines as of 2026-11-11 (GPT-6.2 and the GPT-6
+// Expected published API baselines through 2026-12-21 (GPT-6.2 and the GPT-6
 // Rosalind / Astra Law promotional rates: 2026-11-19), including accepted
-// aliases. GPT-5.6/6/6.1/6.2 windows are the maximum input (1.05M total minus
+// aliases. GPT-5.6/6/6.1/6.2/6.3 windows are the maximum input (1.05M total minus
 // 128K output).
 const cases: Array<[string, string, number, number, number, number, number]> = [
   ['anthropic', 'claude-fable-5-2', 8, 40, 10, 0.2, 1_000_000],
@@ -47,7 +51,19 @@ const cases: Array<[string, string, number, number, number, number, number]> = [
   ['anthropic', 'claude-sonnet-5.5', 2, 10, 2.5, 0.1, 1_000_000],
   ['anthropic', 'claude-haiku-5-5', 0.1, 0.5, 0.125, 0.01, 1_000_000],
   ['anthropic', 'claude-haiku-5.5', 0.1, 0.5, 0.125, 0.01, 1_000_000],
-  ['gemini', 'gemini-4-argon', 2, 10, 0, 0.1, 1_048_576],
+  ['anthropic', 'claude-opus-5-6', 4, 20, 5, 0.2, 1_000_000],
+  ['anthropic', 'claude-opus-5.6', 4, 20, 5, 0.2, 1_000_000],
+  ['anthropic', 'claude-sonnet-5-6', 2, 10, 2.5, 0.1, 1_000_000],
+  ['anthropic', 'claude-sonnet-5.6', 2, 10, 2.5, 0.1, 1_000_000],
+  ['openai', 'gpt-6.3-astra', 8, 40, 10, 0.4, 922_000],
+  ['openai', 'gpt-6.3-astra-law', 8, 40, 10, 0.4, 922_000],
+  ['openai', 'gpt-6.3-astra-healthcare', 8, 40, 10, 0.4, 922_000],
+  ['gemini', 'gemini-4-carbon', 4, 20, 0, 0.2, 1_048_576],
+  ['gemini', 'gemini-4-argon', 4, 20, 0, 0.2, 1_048_576],
+  ['gemini', 'gemini-4-neon', 3, 15, 0, 0.15, 1_048_576],
+  ['gemini', 'gemini-helium', 1.5, 7.5, 0, 0.075, 1_048_576],
+  ['gemini', 'gemini-4-helium', 1.5, 7.5, 0, 0.075, 1_048_576],
+  ['gemini', 'gemini-4-hydrogen', 1.5, 7.5, 0, 0.075, 1_048_576],
   ['gemini', 'gemini-3.8-flash', 0.75, 3.75, 0, 0.075, 1_048_576],
   ['deepseek', 'deepseek-flash', 0.3, 1.2, 0, 0.006, 1_000_000],
   ['deepseek', 'deepseek-v4-flash', 0.3, 1.2, 0, 0.006, 1_000_000],
@@ -103,6 +119,73 @@ describe('current coding model offline baselines', () => {
       }
     },
   );
+
+  it('uses the most specific published prefix, with the catalog winning ties', () => {
+    const old = resolveModelPricing('claude-opus-5').pricing!;
+    _setPricingOverrides({ 'claude-opus-5': old });
+    _setCatalogContextWindows({ 'claude-opus-5': 200_000 });
+    for (const id of ['claude-opus-5-6-20261215', 'claude-opus-5-6-high']) {
+      expect(resolveModelPricing(id)).toMatchObject({
+        pricing: { inputCostPerMillion: 4, cacheReadCostPerMillion: 0.2 },
+        provenance: { source: 'static', matchedModelId: 'claude-opus-5-6' },
+      });
+      expect(resolveModelContextWindow(id).published).toBe(1_000_000);
+    }
+    _setPricingOverrides({ 'gemini-4-neon': { ...old, cacheWriteCostPerMillion: 3.75 } });
+    _setCatalogContextWindows({ 'gemini-4-neon': 900_000 });
+    expect(resolveModelPricing('gemini-4-neon-xhigh').pricing?.cacheWriteCostPerMillion).toBe(3.75);
+    expect(resolveModelContextWindow('gemini-4-neon-xhigh').published).toBe(900_000);
+  });
+
+  it.each([
+    ['gemini-4-carbon-medium', 4],
+    ['gemini-4-neon-xhigh', 3],
+    ['gemini-helium-high', 1.5],
+    ['gemini-4-hydrogen-tiered-xhigh', 1.5],
+    ['google/gemini-helium-low', 1.5],
+    ['gemini/gemini-4-neon-high', 3],
+  ] as const)('preserves agy effort and prices %s', (id, input) => {
+    expect(getModelInfo(id)).toMatchObject({
+      provider: 'google',
+      contextWindow: 1_048_576,
+      pricing: { inputCostPerMillion: input },
+    });
+    expect(canonicalModelId(id)).toBe(id.split('/').pop());
+  });
+
+  it('recognizes mixed planners without pricing the whole run at a Gemini rate', () => {
+    _setPricingOverrides({ 'gemini-pro': resolveModelPricing('gemini-4-carbon').pricing! });
+    for (const id of [
+      'gemini-pro-orchestrator',
+      'gemini-pro-orchestrator-neon',
+      'Orchestrator (Neon)',
+      'orchestrator-carbon',
+    ]) {
+      expect(getModelDisplayInfo(id).provider).toBe('google');
+      expect(resolveModelPricing(id).pricing).toBeNull();
+    }
+    expect(sortModelIds(['gemini-2.5-pro', 'gemini-helium'])[0]).toBe('gemini-helium');
+  });
+
+  it('charges a long Astra call once for cached input, writes and reasoning', () => {
+    const result = priceProviderUsage({
+      provider: 'codex',
+      model: 'gpt-6.3-astra',
+      singleRequest: true,
+      usage: {
+        input_tokens: 272001,
+        cached_input_tokens: 72000,
+        cache_write_input_tokens: 1,
+        output_tokens: 1000,
+        reasoning_output_tokens: 500,
+      },
+    });
+    expect(result.pricingTier).toBe(272000);
+    expect(result.costUsd).toBeCloseTo(
+      (200000 * 16 + 72000 * 0.8 + 20 + 1000 * 60) / 1_000_000,
+      10,
+    );
+  });
 
   it('preserves predecessor rates and unknown pricing', () => {
     expect(resolveModelPricing('gpt-6-sol').pricing?.cacheReadCostPerMillion).toBe(0.2);
@@ -264,6 +347,8 @@ describe('long-context tier boundaries', () => {
     ['openai/gpt-6.1-sol', 272_000, 2, 4],
     ['gpt-6-astra', 272_000, 10, 20],
     ['openai/gpt-6-astra', 272_000, 10, 20],
+    ['gpt-6.3-astra', 272_000, 8, 16],
+    ['openai/gpt-6.3-astra', 272_000, 8, 16],
     ['gpt-6.2-astra', 272_000, 8, 16],
     ['gpt-6.2-astra-law', 272_000, 8, 16],
     ['openai/gpt-6.2-sol', 272_000, 2, 4],

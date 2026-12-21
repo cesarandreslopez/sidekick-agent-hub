@@ -206,7 +206,7 @@ export interface ParsedModelId {
    */
   variant?: string;
   /**
-   * GPT specialty model (`cyber`, `rosalind`, `law`), e.g. `gpt-6-cyber` →
+   * GPT specialty model (`cyber`, `rosalind`, `law`, `healthcare`), e.g. `gpt-6-cyber` →
    * `cyber`, `gpt-6-astra-law` → `law` (with `variant: 'astra'`). Absent for
    * every other id.
    */
@@ -423,6 +423,46 @@ const GPT_5_4_TIERS: readonly ModelPricingTier[] = [
   },
 ];
 
+// Standard USD per million tokens, verified 2026-12-21. Astra 6.3 shares
+// 6.2's long-context tier. Argon's introduction ended on November 30.
+const OPUS_56: ModelPricing = {
+  inputCostPerMillion: 4,
+  outputCostPerMillion: 20,
+  cacheWriteCostPerMillion: 5,
+  cacheReadCostPerMillion: 0.2,
+};
+const SONNET_56: ModelPricing = {
+  inputCostPerMillion: 2,
+  outputCostPerMillion: 10,
+  cacheWriteCostPerMillion: 2.5,
+  cacheReadCostPerMillion: 0.1,
+};
+const ASTRA_63: ModelPricing = {
+  inputCostPerMillion: 8,
+  outputCostPerMillion: 40,
+  cacheWriteCostPerMillion: 10,
+  cacheReadCostPerMillion: 0.4,
+  tiers: GPT_6_2_ASTRA_TIERS,
+};
+const GEMINI_CARBON: ModelPricing = {
+  inputCostPerMillion: 4,
+  outputCostPerMillion: 20,
+  cacheWriteCostPerMillion: 0,
+  cacheReadCostPerMillion: 0.2,
+};
+const GEMINI_NEON: ModelPricing = {
+  inputCostPerMillion: 3,
+  outputCostPerMillion: 15,
+  cacheWriteCostPerMillion: 0,
+  cacheReadCostPerMillion: 0.15,
+};
+const GEMINI_HELIUM: ModelPricing = {
+  inputCostPerMillion: 1.5,
+  outputCostPerMillion: 7.5,
+  cacheWriteCostPerMillion: 0,
+  cacheReadCostPerMillion: 0.075,
+};
+
 // ── Static Pricing Table ──
 
 /**
@@ -433,6 +473,7 @@ const GPT_5_4_TIERS: readonly ModelPricingTier[] = [
  * Sources:
  *   - Anthropic: https://platform.claude.com/docs/en/about-claude/pricing
  *   - OpenAI: https://developers.openai.com/api/docs/models
+ *   - Google: https://aistudio.google.com/docs/pricing
  * Current Anthropic and GPT-5.6/6 rates verified: 2026-11-11; GPT-6.2 and
  * the GPT-6 Rosalind / Astra Law promotional rates: 2026-11-19.
  * Runtime LiteLLM hydration refreshes this offline baseline.
@@ -442,9 +483,41 @@ const GPT_5_4_TIERS: readonly ModelPricingTier[] = [
  * prefix matching cannot bridge the two, so both are needed.
  */
 const PRICING_TABLE: Record<string, ModelPricing> = {
-  // Current coding models verified 2026-11-19 (GPT-6.2), 2026-11-11 (Fable
+  'claude-opus-5-6': OPUS_56,
+  'anthropic/claude-opus-5-6': OPUS_56,
+  'claude-opus-5.6': OPUS_56,
+  'anthropic/claude-opus-5.6': OPUS_56,
+  'claude-sonnet-5-6': SONNET_56,
+  'anthropic/claude-sonnet-5-6': SONNET_56,
+  'claude-sonnet-5.6': SONNET_56,
+  'anthropic/claude-sonnet-5.6': SONNET_56,
+  'gpt-6.3-astra': ASTRA_63,
+  'openai/gpt-6.3-astra': ASTRA_63,
+  'gpt-6.3-astra-law': ASTRA_63,
+  'openai/gpt-6.3-astra-law': ASTRA_63,
+  'gpt-6.3-astra-healthcare': ASTRA_63,
+  'openai/gpt-6.3-astra-healthcare': ASTRA_63,
+  'gemini-4-carbon': GEMINI_CARBON,
+  'gemini/gemini-4-carbon': GEMINI_CARBON,
+  'google/gemini-4-carbon': GEMINI_CARBON,
+  'gemini-4-argon': GEMINI_CARBON,
+  'gemini/gemini-4-argon': GEMINI_CARBON,
+  'google/gemini-4-argon': GEMINI_CARBON,
+  'gemini-4-neon': GEMINI_NEON,
+  'gemini/gemini-4-neon': GEMINI_NEON,
+  'google/gemini-4-neon': GEMINI_NEON,
+  'gemini-helium': GEMINI_HELIUM,
+  'gemini/gemini-helium': GEMINI_HELIUM,
+  'google/gemini-helium': GEMINI_HELIUM,
+  'gemini-4-helium': GEMINI_HELIUM,
+  'gemini/gemini-4-helium': GEMINI_HELIUM,
+  'google/gemini-4-helium': GEMINI_HELIUM,
+  'gemini-4-hydrogen': GEMINI_HELIUM,
+  'gemini/gemini-4-hydrogen': GEMINI_HELIUM,
+  'google/gemini-4-hydrogen': GEMINI_HELIUM,
+  // Earlier coding models verified 2026-11-19 (GPT-6.2), 2026-11-11 (Fable
   // 5.2, Mythos, GPT-6 specialties) and 2026-10-30. DeepSeek uses peak rates.
-  // Gemini promotions end 2026-11-30 (Argon) and 2026-12-31 (Flash); the GPT-6
+  // Gemini 3.8 Flash promotion ends 2026-12-31. The GPT-6
   // Rosalind and GPT-6 / 6.2 Astra Law promotions run at least through
   // 2026-12-31. Long-context rates (GPT above 272K, Haiku 5.5 above 100K) are
   // in `tiers`.
@@ -748,18 +821,6 @@ const PRICING_TABLE: Record<string, ModelPricing> = {
     cacheWriteCostPerMillion: 0.125,
     cacheReadCostPerMillion: 0.01,
     tiers: HAIKU_5_5_TIERS,
-  },
-  'gemini-4-argon': {
-    inputCostPerMillion: 2,
-    outputCostPerMillion: 10,
-    cacheWriteCostPerMillion: 0,
-    cacheReadCostPerMillion: 0.1,
-  },
-  'gemini/gemini-4-argon': {
-    inputCostPerMillion: 2,
-    outputCostPerMillion: 10,
-    cacheWriteCostPerMillion: 0,
-    cacheReadCostPerMillion: 0.1,
   },
   'gemini-3.8-flash': {
     inputCostPerMillion: 0.75,
@@ -1722,7 +1783,11 @@ const CLAUDE_PREVIEW_RE = /^claude-(mythos)-preview(?![a-z0-9])/i;
 const LEGACY_CLAUDE_RE = /^claude-([0-9]+(?:[-.][0-9]+)?)-(haiku|sonnet|opus)(?:-|$)/i;
 const GPT_RE = /^gpt-([0-9][0-9.A-Za-z-]*)/i;
 const O_SERIES_RE = /^o([0-9]+)(-mini|-pro)?/i;
-const GEMINI_RE = /^gemini-([0-9][0-9.A-Za-z-]*)/i;
+const GEMINI_RE = /^gemini-([0-9][0-9.A-Za-z-]*|helium(?:-[a-z-]+)?$)/i;
+const ORCHESTRATOR_RE =
+  /^(?:gemini-pro-orchestrator|(?:gemini-pro-)?orchestrator-(neon|carbon)|orchestrator \((neon|carbon)\))$/i;
+const DIRECT_PROVIDER_RE =
+  /^(?:anthropic\/(?=claude-)|openai\/(?=gpt-)|(?:gemini|google)\/(?=gemini-))/;
 // GPT tier names, read from the parsed version (`6.1-sol`, `6-luna-2026-01-01`).
 const GPT_TIER_VARIANT_RE = /^[0-9]+(?:\.[0-9]+)*-(astra|sol|terra|luna)(?=-|$)/;
 const GPT_TIER_VARIANT_RANK: Record<string, number> = {
@@ -1733,7 +1798,7 @@ const GPT_TIER_VARIANT_RANK: Record<string, number> = {
 };
 // GPT specialty models, optionally after a tier (`6-cyber`, `6-astra-law`).
 const GPT_SPECIALTY_RE =
-  /^[0-9]+(?:\.[0-9]+)*(?:-(?:astra|sol|terra|luna))?-(cyber|rosalind|law)(?=-|$)/;
+  /^[0-9]+(?:\.[0-9]+)*(?:-(?:astra|sol|terra|luna))?-(cyber|rosalind|law|healthcare)(?=-|$)/;
 // A version that is digits only, optionally followed by a release date.
 const GPT_BASE_VERSION_RE = /^[0-9]+(?:\.[0-9]+)*(?:-[0-9]{4}-[0-9]{2}-[0-9]{2}|-[0-9]{8})?$/;
 
@@ -1748,7 +1813,10 @@ const GPT_BASE_VERSION_RE = /^[0-9]+(?:\.[0-9]+)*(?:-[0-9]{4}-[0-9]{2}-[0-9]{2}|
  */
 export function parseModelId(modelId: string): ParsedModelId | null {
   if (!modelId) return null;
-  const normalized = resolveModelAlias(modelId.replace(/\[1m\]/gi, ''));
+  const normalized = resolveModelAlias(modelId.replace(/\[1m\]/gi, '')).replace(
+    DIRECT_PROVIDER_RE,
+    '',
+  );
 
   const claude = normalized.match(CLAUDE_RE);
   if (claude) {
@@ -1795,6 +1863,11 @@ export function parseModelId(modelId: string): ParsedModelId | null {
     return { provider: 'openai', family: 'o', version: `${oSeries[1]}${suffix}` };
   }
 
+  const orchestrator = normalized.match(ORCHESTRATOR_RE);
+  if (orchestrator) {
+    const planner = orchestrator[1] ?? orchestrator[2] ?? 'carbon';
+    return { provider: 'google', family: 'gemini', version: `pro-orchestrator-${planner}` };
+  }
   const gemini = normalized.match(GEMINI_RE);
   if (gemini) {
     return { provider: 'google', family: 'gemini', version: gemini[1] };
@@ -1818,8 +1891,8 @@ function findLongestPrefix(keys: string[], modelId: string): string | null {
  * inherited by prefix.
  *
  * Order: registered entries (default mode); exact imported, catalog, and
- * static matches; registered `onlyIfMissing` entries; catalog then static
- * prefix matches; unpriced.
+ * static matches; registered `onlyIfMissing` entries; longest prefix across
+ * catalog and static (catalog wins ties); unpriced.
  */
 export function resolveModelPricing(
   modelId: string,
@@ -1889,33 +1962,23 @@ export function resolveModelPricing(
   if (registered) return registeredResult(registered);
 
   for (const id of candidateIds) {
-    const overridePrefix = findLongestPrefix(overrideSortedKeys, id);
-    if (overridePrefix) {
+    // Orchestrator combines a planner and executor. A generic Gemini prefix
+    // cannot tell us the mix. Explicit prices above are still honored.
+    if (ORCHESTRATOR_RE.test(id.replace(DIRECT_PROVIDER_RE, ''))) continue;
+    const catalog = findLongestPrefix(overrideSortedKeys, id);
+    const baseline = findLongestPrefix(getStaticSortedKeys(), id);
+    // An older catalog may know only claude-opus-5 for a dated 5.6 snapshot.
+    const useStatic = baseline && (!catalog || baseline.length > catalog.length);
+    const matchedModelId = useStatic ? baseline : catalog;
+    if (matchedModelId) {
       return {
         modelId,
         canonicalModelId: aliasId,
-        pricing: overrideTable[overridePrefix],
+        pricing: (useStatic ? PRICING_TABLE : overrideTable)[matchedModelId],
         provenance: {
-          source: 'catalog',
+          source: useStatic ? 'static' : 'catalog',
           match: 'prefix',
-          matchedModelId: overridePrefix,
-          inheritedByPrefix: true,
-        },
-      };
-    }
-  }
-
-  for (const id of candidateIds) {
-    const staticPrefix = findLongestPrefix(getStaticSortedKeys(), id);
-    if (staticPrefix) {
-      return {
-        modelId,
-        canonicalModelId: aliasId,
-        pricing: PRICING_TABLE[staticPrefix],
-        provenance: {
-          source: 'static',
-          match: 'prefix',
-          matchedModelId: staticPrefix,
+          matchedModelId,
           inheritedByPrefix: true,
         },
       };
@@ -2121,6 +2184,18 @@ export function shortModelName(modelId: string): string {
   const normalized = canonicalModelId(modelId);
   const parsed = parseModelId(normalized);
 
+  if (parsed?.provider === 'google') {
+    const planner = /^pro-orchestrator-(neon|carbon)$/.exec(parsed.version)?.[1];
+    if (planner) return planner === 'neon' ? 'Orchestrator (Neon)' : 'Orchestrator (Carbon)';
+    const named =
+      /^(?:4-)?(carbon|neon|helium|hydrogen|argon)(?:-tiered)?(?:-(none|low|medium|high|xhigh|max))?$/.exec(
+        parsed.version,
+      );
+    if (named) {
+      const name = named[1][0].toUpperCase() + named[1].slice(1);
+      return `Gemini ${name}${named[2] ? ' (' + named[2] + ')' : ''}`;
+    }
+  }
   if (normalized.includes('codex')) return 'Codex';
   if (parsed?.provider === 'anthropic') {
     const family = parsed.family.toLowerCase();
@@ -2163,6 +2238,8 @@ const MAX_VERSION_VALUE = GROUP_SPAN - 1;
  * non-digit, such as a `-2026-09-29` release date, is never read.
  */
 function versionSegments(version: string | null): number[] {
+  // Group Antigravity’s unnumbered models with their Gemini 4 peers.
+  if (version && /^(?:helium|pro-orchestrator)(?:-|$)/.test(version)) return [4];
   const match = version ? /^[0-9]+(?:\.[0-9]+)*/.exec(version) : null;
   return match ? match[0].split('.').map(Number) : [];
 }

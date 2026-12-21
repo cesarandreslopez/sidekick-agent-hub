@@ -6,7 +6,7 @@
  * Current Claude models think by default and differ in how thinking can be
  * turned off: Haiku 5.5, Sonnet 5 and Opus 5 accept `thinking: {type:
  * 'disabled'}` (at effort `high` or below); Sonnet 5.5 rejects it and takes
- * `{type: 'between_tools'}` instead; Opus 5.5, Fable and Mythos cannot turn
+ * `{type: 'between_tools'}` instead; Sonnet 5.6, Opus 5.5+, Fable and Mythos cannot turn
  * thinking off at all, so effort is the only control. None of them accepts
  * `budget_tokens` or non-default sampling parameters, so this never produces
  * `temperature`, `top_p`, `top_k` or `budget_tokens`. Thinking tokens count
@@ -77,6 +77,8 @@ function anthropicRules(modelId: string): AnthropicRules {
     return { effort: true, off: { type: 'disabled' } };
   }
   if (family === 'sonnet') {
+    // Sonnet 5.6 rejects both disabled and between_tools.
+    if (versionAtLeast(version, 5, 6)) return { effort: true, off: null };
     return versionAtLeast(version, 5, 5)
       ? { effort: true, off: { type: 'between_tools' } }
       : { effort: true, off: { type: 'disabled' } };
