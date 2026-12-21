@@ -41,7 +41,7 @@ describe('ApiKeyClient per-model request settings', () => {
     });
   });
 
-  it('uses between_tools for Sonnet 5.5 and effort plus headroom for Opus 5.5', async () => {
+  it('keeps thinking enabled with headroom for the Sonnet and Opus 5.6 defaults', async () => {
     create.mockResolvedValue(reply());
     await new ApiKeyClient('k').complete('p', {
       model: 'sonnet',
@@ -49,16 +49,32 @@ describe('ApiKeyClient per-model request settings', () => {
       effort: 'minimal',
     });
     expect(create.mock.calls[0][0]).toMatchObject({
-      model: 'claude-sonnet-5-5',
-      thinking: { type: 'between_tools' },
+      model: 'claude-sonnet-5-6',
+      max_tokens: 2_148,
+      output_config: { effort: 'low' },
     });
+    expect(create.mock.calls[0][0]).not.toHaveProperty('thinking');
     await new ApiKeyClient('k').complete('p', { model: 'opus', maxTokens: 2000, effort: 'medium' });
     expect(create.mock.calls[1][0]).toMatchObject({
-      model: 'claude-opus-5-5',
+      model: 'claude-opus-5-6',
       max_tokens: 10_192,
       output_config: { effort: 'medium' },
     });
     expect(create.mock.calls[1][0]).not.toHaveProperty('thinking');
+  });
+
+  it('keeps between_tools for explicitly pinned Sonnet 5.5', async () => {
+    create.mockResolvedValueOnce(reply());
+    await new ApiKeyClient('k').complete('p', {
+      model: 'claude-sonnet-5-5',
+      maxTokens: 100,
+      effort: 'minimal',
+    });
+    expect(create.mock.calls[0][0]).toMatchObject({
+      model: 'claude-sonnet-5-5',
+      max_tokens: 100,
+      thinking: { type: 'between_tools' },
+    });
   });
 
   it('sends Claude 4.x models no new fields and never a sampling parameter', async () => {

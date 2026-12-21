@@ -25,8 +25,8 @@ describe('inference client model mapping', () => {
     };
 
     expect(client.mapModel('haiku')).toBe('claude-haiku-5-5');
-    expect(client.mapModel('sonnet')).toBe('claude-sonnet-5-5');
-    expect(client.mapModel('opus')).toBe('claude-opus-5-5');
+    expect(client.mapModel('sonnet')).toBe('claude-sonnet-5-6');
+    expect(client.mapModel('opus')).toBe('claude-opus-5-6');
     expect(client.mapModel('fable')).toBe('claude-fable-5-2');
   });
 
