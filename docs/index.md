@@ -2,7 +2,7 @@
 
 **See what your AI coding agents are doing, and what they cost.** Live monitoring for Claude Code, Codex, Gemini CLI, Antigravity, and OpenCode, in VS Code and the terminal.
 
-![The Sidekick terminal dashboard following a live agent session](images/demo/v1/cli-dashboard.gif)
+![The Sidekick terminal dashboard following a live agent session](images/demo/v2/cli-dashboard.gif)
 
 [![Open VSX](https://img.shields.io/open-vsx/v/cesarandreslopez/sidekick-for-max?label=Open%20VSX)](https://open-vsx.org/extension/cesarandreslopez/sidekick-for-max)
 [![Open VSX Downloads](https://img.shields.io/open-vsx/dt/cesarandreslopez/sidekick-for-max?label=Open%20VSX%20Downloads)](https://open-vsx.org/extension/cesarandreslopez/sidekick-for-max)
@@ -26,9 +26,9 @@ The [Activity Map](features/activity-map.md) draws every tool call as it happens
 
 Tokens (cache included), estimated cost per model, how full the context window is, and how much of your plan's quota is left: five-hour and weekly limits for Claude, rate-limit windows for Codex, 24-hour Pro/Flash buckets for Gemini CLI, and live Antigravity quota from `agy` or a cached status-line snapshot. The current five-hour billing block shows its burn rate and where it will end up. Daily, weekly and monthly usage reports are computed from the session logs, so they also cover sessions from before you installed Sidekick, as long as the logs are still on disk.
 
-[Version 0.35.1](changelog.md#0351-2026-12-21) updates the VS Code extension’s [default models](configuration/model-resolution.md#tiers). Claude API and OpenCode now use Sonnet 5.6 for balanced tasks and Opus 5.6 for powerful tasks. Codex uses GPT-6.3 Astra for powerful tasks. Explicit model IDs stay in effect.
+[Version 0.36.0](changelog.md#0360-2026-12-21) adds [quota comparisons across saved accounts](features/account-quota.md). See remaining capacity, model limits, reset times and the age of each reading in VS Code or run `sidekick quota --accounts --refresh`.
 
-![Session tab: context window and 5-Hour / 7-Day quota gauges](images/demo/v1/vscode-session.png)
+![Session tab: context window and 5-Hour / 7-Day quota gauges](images/demo/v2/vscode-session.png)
 
 ### What to keep
 
@@ -71,7 +71,7 @@ See the [Architecture Overview](architecture/overview.md) for what's included.
 
 ## Feature Highlights
 
-![VS Code: Session Analytics, Activity Map, History and Accounts](images/demo/v1/vscode-tour.gif)
+![VS Code: Session Analytics, Activity Map, History and Accounts](images/demo/v2/vscode-tour.gif)
 
 ### VS Code and CLI
 

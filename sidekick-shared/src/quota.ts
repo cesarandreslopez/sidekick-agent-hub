@@ -107,6 +107,8 @@ export interface ClaudePrepaidCredits {
 }
 
 export interface CodexResetCredit {
+  id?: string;
+  remaining?: number;
   title?: string;
   status: string;
   resetType?: string;
@@ -664,6 +666,50 @@ function legacyScopedRows(
   return rows;
 }
 
+function claudeResetCredits(raw: unknown): CodexResetCreditsSnapshot | undefined {
+  if (!isRecord(raw) || raw.eligible !== true || !Array.isArray(raw.grants)) return;
+  const credits: CodexResetCredit[] = [];
+  for (const g of raw.grants) {
+    if (
+      !isRecord(g) ||
+      typeof g.id !== 'string' ||
+      !/^[a-z0-9_-]{1,40}$/.test(g.id) ||
+      g.paused ||
+      g.usable_now !== true ||
+      typeof g.resets_left !== 'number' ||
+      !Number.isSafeInteger(g.resets_left) ||
+      g.resets_left <= 0
+    )
+      continue;
+    if (
+      g.ends_at != null &&
+      (typeof g.ends_at !== 'string' || !(Date.parse(g.ends_at) > Date.now()))
+    )
+      continue;
+    let kind = 'reset';
+    if (g.gives_back_weekly === true) kind = 'fable';
+    else if (typeof g.type === 'string' && ['session', 'weekly', 'full'].includes(g.type))
+      kind = g.type;
+    else if (
+      Array.isArray(g.clears) &&
+      g.clears.length &&
+      g.clears.every((k) => k === 'five_hour' || k === 'seven_day')
+    ) {
+      const session = g.clears.includes('five_hour');
+      const weekly = g.clears.includes('seven_day');
+      kind = session && weekly ? 'full' : session ? 'session' : 'weekly';
+    }
+    credits.push({
+      id: g.id,
+      resetType: kind,
+      status: 'available',
+      remaining: g.resets_left,
+      expiresAt: typeof g.ends_at === 'string' ? g.ends_at : '',
+    });
+  }
+  return { availableCount: credits.reduce((sum, c) => sum + (c.remaining ?? 0), 0), credits };
+}
+
 function parseExtraUsage(value: unknown): QuotaExtraUsage | undefined {
   if (!isRecord(value) || typeof value.is_enabled !== 'boolean') return undefined;
   const decimalPlaces = finiteNumber(value.decimal_places);
@@ -754,6 +800,7 @@ export function quotaStateFromClaudeUsagePayload(
     windowFromMeter(parsedLimits?.find((row) => row.kind === 'weekly_all')) ??
     absentWindow();
   const extraUsage = parseExtraUsage(data.extra_usage);
+  const resetCredits = claudeResetCredits(data.cedar_ember);
 
   const projectedFiveHour = fiveHour.absent
     ? undefined
@@ -770,6 +817,7 @@ export function quotaStateFromClaudeUsagePayload(
     projectedSevenDay,
     ...(limits ? { limits } : {}),
     ...(extraUsage ? { extraUsage } : {}),
+    ...(resetCredits ? { resetCredits } : {}),
   };
 }
 
@@ -817,7 +865,7 @@ function parseRetryAfterMs(retryAfter: string | null): number | undefined {
   return Math.max(retryAt - Date.now(), 0);
 }
 
-function claudeOAuthHeaders(accessToken: string): Record<string, string> {
+export function claudeOAuthHeaders(accessToken: string): Record<string, string> {
   return {
     Authorization: `Bearer ${accessToken}`,
     'anthropic-beta': BETA_HEADER,
@@ -878,6 +926,7 @@ export async function fetchQuota(
     fetchImpl?: typeof fetch;
     plan?: ClaudePlanInfo | null;
     organizationUuid?: string | null;
+    includeResets?: boolean;
   } = {},
 ): Promise<QuotaState> {
   const controller = new AbortController();
@@ -886,7 +935,7 @@ export async function fetchQuota(
   const fetchImpl = options.fetchImpl ?? fetch;
   let state: QuotaState;
   try {
-    const res = await fetchImpl(USAGE_URL, {
+    const res = await fetchImpl(options.includeResets ? USAGE_URL + '?cedar_ember=1' : USAGE_URL, {
       method: 'GET',
       signal: controller.signal,
       headers: claudeOAuthHeaders(accessToken),

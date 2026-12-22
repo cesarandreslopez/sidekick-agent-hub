@@ -155,8 +155,9 @@ function snapshotProviderId(providerId: QuotaResolveProviderId): QuotaSnapshotPr
 function defaultResolveCodexAccount(options: { selfHeal?: boolean }): SavedAccountProfile | null {
   // Self-heal the saved pointer to the live login first so the snapshot key and
   // the display identity both track reality after a native `codex login`.
-  resolveActiveCodexAccount(options);
-  return getActiveCodexAccount();
+  const current = resolveActiveCodexAccount(options);
+  const saved = getActiveCodexAccount();
+  return current.source === 'live' && saved?.id === current.registryAccountId ? saved : null;
 }
 
 function resolveIdentity(options: ResolveQuotaOptions): ResolvedIdentity {
@@ -379,7 +380,11 @@ export async function resolveQuota<T extends QuotaResolveProviderId>(
   const readSnapshot = options.readSnapshot ?? readQuotaSnapshot;
   const writeSnapshot = options.writeSnapshot ?? writeQuotaSnapshot;
 
-  const identity = resolveIdentity(options);
+  const initial = resolveIdentity({ ...options, accountId: undefined });
+  const identity =
+    options.accountId && options.accountId !== initial.accountId
+      ? { accountId: options.accountId, codexAccount: null }
+      : initial;
   const finish = (state: QuotaState, resolution: QuotaResolution): ResolvedQuota<T> => {
     const enriched = withAge(enrich(providerId, state, identity), now);
     return {
@@ -389,6 +394,19 @@ export async function resolveQuota<T extends QuotaResolveProviderId>(
     };
   };
 
+  if (identity !== initial && ['codex', 'claude-code', 'gemini'].includes(providerId)) {
+    const saved = readSnapshot(snapshotProviderId(providerId), identity.accountId!, now);
+    return saved?.available && !quotaSampleExpired(saved, now.getTime())
+      ? finish(saved, snapshotResolution(saved))
+      : finish(
+          unavailableState(
+            providerId,
+            'Use the account report to refresh a different login.',
+            capturedAt,
+          ),
+          'unavailable',
+        );
+  }
   const stored = identity.accountId
     ? readSnapshot(snapshotProviderId(providerId), identity.accountId, now)
     : null;
@@ -410,13 +428,11 @@ export async function resolveQuota<T extends QuotaResolveProviderId>(
       // Only rollout hits count as "session-derived"; the snapshot fallback is
       // handled below so it can be labelled by age.
       readSnapshot: () => null,
-      // Inspect candidates without overwriting the persisted fallback. Only
-      // the selected session sample is written, using the resolved account key.
+      // A rollout cannot establish the owner of an account snapshot.
       writeSnapshot: () => {},
     });
   const finishLocal = (local: QuotaState): ResolvedQuota<T> => {
-    if (identity.accountId) writeSnapshot('codex', identity.accountId, local);
-    return finish(local, 'session');
+    return { ...finish(local, 'session'), accountLabel: undefined, accountDetail: undefined };
   };
 
   if (providerId === 'codex' && !apiFirst) {
@@ -427,8 +443,14 @@ export async function resolveQuota<T extends QuotaResolveProviderId>(
   let apiState: QuotaState | null = null;
   if (allowApi) {
     apiState = await fetchFromApi(options, identity, capturedAt);
+    const latest = resolveIdentity({ ...options, accountId: undefined, selfHeal: false });
+    if (JSON.stringify(initial) !== JSON.stringify(latest))
+      return finish(
+        unavailableState(providerId, 'Login changed. Refresh quota.', capturedAt),
+        'unavailable',
+      );
     if (apiState.available) {
-      if (identity.accountId) {
+      if (identity.accountId && initial.accountId === identity.accountId) {
         writeSnapshot(snapshotProviderId(providerId), identity.accountId, apiState);
       }
       return finish(apiState, 'api');

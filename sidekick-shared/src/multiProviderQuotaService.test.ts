@@ -24,6 +24,47 @@ function flushPromises(): Promise<void> {
 }
 
 describe('MultiProviderQuotaService', () => {
+  it.each([true, false])(
+    'never relabels a late response or cached failure on a switch (late %s)',
+    async (late) => {
+      let who = 'A';
+      let wake = () => {};
+      let finish!: () => void;
+      const stalled = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      const updates: ProviderQuotaMap[] = [];
+      const service = new MultiProviderQuotaService({
+        includePeakHours: false,
+        readClaudeAccount: () => ({ source: 'live', email: who }),
+        readClaudeCredentials: async () => ({ accessToken: who }),
+        subscribeAccountsChanged: (cb) => {
+          wake = () => cb({} as never);
+          return { dispose() {} };
+        },
+        fetchClaudeQuota: async (token) => {
+          if (late) await stalled;
+          return {
+            available: token === 'A',
+            fiveHour: { utilization: token === 'A' ? 93 : 0, resetsAt: '' },
+            sevenDay: { utilization: 0, resetsAt: '' },
+            failureKind: token === 'B' ? 'network' : undefined,
+          };
+        },
+      });
+      service.onUpdate((state) => updates.push(state));
+      service.startPolling();
+      await flushPromises();
+      who = 'B';
+      wake();
+      finish();
+      await flushPromises();
+      service.dispose();
+      expect(
+        updates.filter((u) => u.claude?.accountLabel === 'B').map((u) => u.claude?.available),
+      ).toEqual([false]);
+    },
+  );
   it('emits Claude quota with peak-hours and account details', async () => {
     const updates: ProviderQuotaMap[] = [];
     const service = new MultiProviderQuotaService({

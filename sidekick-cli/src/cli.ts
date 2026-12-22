@@ -103,7 +103,17 @@ program.hook('preAction', async (_program, actionCommand) => {
     stdoutIsTTY: Boolean(process.stdout.isTTY),
     stderrIsTTY: Boolean(process.stderr.isTTY),
   };
-  if (shouldRunUpdateNotice(noticeContext)) {
+  const quotaOptions = actionCommand.opts();
+  const accountReport =
+    actionCommand.name() === 'quota' &&
+    !!(
+      quotaOptions.accounts ||
+      quotaOptions.account ||
+      quotaOptions.redeem ||
+      quotaOptions.model ||
+      quotaOptions.used
+    );
+  if (!accountReport && shouldRunUpdateNotice(noticeContext)) {
     updateNotice = startUpdateNotice({
       allowFetch: needsFullStartup(commandToken) && !isOfflineRun(),
     });
@@ -122,6 +132,7 @@ program.hook('preAction', async (_program, actionCommand) => {
       installOutputRedirect(outputFile);
     }
   }
+  if (accountReport) return;
   const accountDoctor =
     actionCommand.name() === 'doctor' &&
     ['accounts', 'account'].includes(actionCommand.parent?.name() ?? '');
@@ -504,6 +515,11 @@ program.addCommand(
 const quotaCmd = new Command('quota')
   .description('Show quota or rate-limit utilization (auto-detects provider)')
   .addOption(quotaProviderOption())
+  .option('--accounts', 'Compare saved accounts and configured quota sources')
+  .option('--account <id>', 'Filter saved accounts by ID or unique label')
+  .option('--model <name>', 'Check availability for a model in the account report')
+  .option('--used', 'Show percent used in the account report')
+  .option('--redeem', 'Interactively use a reset credit for the active --provider and --account')
   .option('--all', 'Show all providers (Claude, Codex, z.ai if active)')
   .option(
     '--refresh',

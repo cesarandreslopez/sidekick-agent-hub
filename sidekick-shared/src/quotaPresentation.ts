@@ -147,6 +147,14 @@ export function describeQuotaFailure(
 
     case 'unknown':
       if (isAntigravity) {
+        if (quota.error?.startsWith('Antigravity CLI'))
+          return {
+            severity: 'warning',
+            title: 'Antigravity CLI failed',
+            message: quota.error,
+            alertKey: 'antigravity:cli',
+            isRetryable: true,
+          };
         const isExpired = Boolean(quota.error && /expired/i.test(quota.error));
         return {
           severity: 'info',

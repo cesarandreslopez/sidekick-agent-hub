@@ -66,13 +66,6 @@ const MS_PER_DAY = 86_400_000;
 
 /** Per-file append serialization across in-process callers. */
 const appendChains = new Map<string, Promise<void>>();
-/** Per-file last-write timestamp cache, used for the debounce check. */
-const lastWriteCache = new Map<string, number>();
-
-/**
- * Stable, opaque workspace identifier — first 16 hex chars of sha256(realpath).
- * Shared between the VS Code extension (workspace folder fsPath) and the CLI (process.cwd()).
- */
 export function getWorkspaceIdFromPath(workspacePath: string): string {
   let resolved: string;
   try {
@@ -114,47 +107,33 @@ function parseSampleLine(line: string): QuotaHistorySample | null {
   }
 }
 
-function readLastSampleTimestampMs(filePath: string): number | null {
-  let fd: number | undefined;
+// Look backwards for this profile under the writer lock. The last line can
+// belong to a different account or process, including immediately after restart.
+function lastSampleTime(file: string, id: string): number | undefined {
+  if (!fs.existsSync(file)) return;
+  const fd = fs.openSync(file, 'r');
   try {
-    fd = fs.openSync(filePath, 'r');
-    const stat = fs.fstatSync(fd);
-    if (stat.size === 0) return null;
-    const chunkSize = 4096;
-    let remaining = stat.size;
-    let buffer = Buffer.alloc(0);
-    while (remaining > 0) {
-      const readSize = Math.min(chunkSize, remaining);
-      const chunk = Buffer.alloc(readSize);
-      fs.readSync(fd, chunk, 0, readSize, remaining - readSize);
-      buffer = Buffer.concat([chunk, buffer]);
-      remaining -= readSize;
-      const text = buffer.toString('utf8');
-      // Look for the last newline that's not at end-of-text — that's the boundary of the final record.
-      const trimmedRight = text.replace(/\n+$/, '');
-      const lastNewline = trimmedRight.lastIndexOf('\n');
-      if (lastNewline >= 0) {
-        const lastLine = trimmedRight.slice(lastNewline + 1);
-        const sample = parseSampleLine(lastLine);
-        return sample ? Date.parse(sample.timestamp) || null : null;
+    let end = fs.fstatSync(fd).size;
+    let tail = Buffer.alloc(0);
+    while (end > 0) {
+      const buf = Buffer.alloc(Math.min(end, 4096));
+      end -= buf.length;
+      fs.readSync(fd, buf, 0, buf.length, end);
+      const block = Buffer.concat([buf, tail]);
+      const start = end === 0 ? 0 : block.indexOf(10) + 1;
+      if (!start && end > 0) {
+        tail = block;
+        continue;
       }
-      if (remaining === 0) {
-        const sample = parseSampleLine(trimmedRight);
-        return sample ? Date.parse(sample.timestamp) || null : null;
+      for (const line of block.subarray(start).toString('utf8').split('\n').reverse()) {
+        const s = parseSampleLine(line);
+        if (s?.providerId === id && Number.isFinite(Date.parse(s.timestamp)))
+          return Date.parse(s.timestamp);
       }
+      tail = block.subarray(0, start);
     }
-    return null;
-  } catch (err: unknown) {
-    if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') return null;
-    return null;
   } finally {
-    if (fd !== undefined) {
-      try {
-        fs.closeSync(fd);
-      } catch {
-        // best effort
-      }
-    }
+    fs.closeSync(fd);
   }
 }
 
@@ -257,27 +236,25 @@ async function runAppend(
   filePath: string,
   options: Required<QuotaHistoryAppendOptions>,
 ): Promise<void> {
-  let lastTs = lastWriteCache.get(filePath);
-  if (lastTs === undefined) {
-    const fromDisk = readLastSampleTimestampMs(filePath);
-    if (fromDisk !== null) {
-      lastTs = fromDisk;
-      lastWriteCache.set(filePath, fromDisk);
+  if (sample.stale || sample.source === 'cache') return;
+  if (sample.available && sample.providerId !== 'unattributed') {
+    try {
+      writeQuotaSnapshot(
+        runtimeProviderToSnapshotProvider(sample.runtimeProvider),
+        sample.providerId,
+        sampleToQuotaState(sample),
+      );
+    } catch {
+      /* History remains usable when the snapshot store is busy. */
     }
   }
-
-  const sampleTs = Date.parse(sample.timestamp);
-  if (
-    lastTs !== undefined &&
-    Number.isFinite(sampleTs) &&
-    sampleTs - lastTs < options.minIntervalMs
-  ) {
-    return;
-  }
-
   ensureHistoryDir(sample.workspaceId);
   const line = JSON.stringify(sample) + '\n';
   withHistoryFileLock(filePath, () => {
+    if (options.minIntervalMs > 0) {
+      const last = lastSampleTime(filePath, sample.providerId);
+      if (last !== undefined && Date.parse(sample.timestamp) - last < options.minIntervalMs) return;
+    }
     fs.appendFileSync(filePath, line, { encoding: 'utf8', mode: 0o600 });
     // Opportunistic prune. Skip when the file is small to avoid pointless rewrite churn.
     try {
@@ -288,16 +265,6 @@ async function runAppend(
       // ignore
     }
   });
-  lastWriteCache.set(filePath, Number.isFinite(sampleTs) ? sampleTs : Date.now());
-
-  // Backwards-compat: keep the latest-snapshot store hot so existing callers (DashboardViewProvider,
-  // codex session provider, external consumers) don't have to query history for "latest".
-  try {
-    const providerId = runtimeProviderToSnapshotProvider(sample.runtimeProvider);
-    writeQuotaSnapshot(providerId, sample.providerId, sampleToQuotaState(sample));
-  } catch {
-    // Snapshot write failures must not poison the history append path.
-  }
 }
 
 export async function appendQuotaHistorySample(
@@ -454,11 +421,11 @@ export async function pruneQuotaHistory(
   retentionDays: number = DEFAULT_RETENTION_DAYS,
 ): Promise<{ kept: number; pruned: number }> {
   const filePath = getHistoryFilePath(workspaceId, provider);
-  return pruneFileSync(filePath, retentionDays);
+  if (!fs.existsSync(filePath)) return { kept: 0, pruned: 0 };
+  return withHistoryFileLock(filePath, () => pruneFileSync(filePath, retentionDays));
 }
 
 /** Test-only: wipe the in-memory mutex/debounce state. Not exported from index.ts. */
 export function _resetQuotaHistoryInMemoryStateForTests(): void {
   appendChains.clear();
-  lastWriteCache.clear();
 }

@@ -108,7 +108,7 @@ export function buildAccountQuickPickItems(
         label: `${healthIcon(view)} ${name}`,
         description: parts.join(' · ') || undefined,
         // The same health words as the Accounts view and the status bar.
-        detail: describeHealth(view.health, now),
+        detail: [describeHealth(view.health, now), view.quotaSummary].filter(Boolean).join(' · '),
         action: { kind: 'account', view },
       });
     }

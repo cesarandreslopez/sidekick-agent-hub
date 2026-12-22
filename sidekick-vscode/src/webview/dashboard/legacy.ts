@@ -10,6 +10,7 @@
  * Runtime globals: acquireVsCodeApi (VS Code) and Chart (chartjs-vendor.js,
  * loaded before this bundle).
  */
+import { setupAccountQuota } from './accountQuota';
 import { renderProviderStatus as renderPublicStatus } from './providerStatus';
 import { tokenMetricDisplay } from './tokens';
 import { quotaCardVisibility, quotaSectionTooltip, renderQuotaExtrasHtml } from './quotaWindows';
@@ -30,6 +31,7 @@ export function startLegacyDashboard(dashboardInit: DashboardInit, helpers: Lega
   window.__initialSessionData = dashboardInit.session;
     (function() {
       const vscode = acquireVsCodeApi();
+      const showAccountQuota = setupAccountQuota((refresh, model) => vscode.postMessage({type:'readAccountQuota',refresh,model}));
 
       // Catch uncaught errors
       window.onerror = function(msg, url, line) {
@@ -1277,7 +1279,7 @@ export function startLegacyDashboard(dashboardInit: DashboardInit, helpers: Lega
           } else if (quota.providerId === 'gemini') {
             metaParts.push(quota.source === 'cache' ? 'Cached Gemini snapshot' : 'Code Assist API');
           } else if (quota.providerId === 'antigravity') {
-            metaParts.push('Status-line sample');
+            metaParts.push(quota.source === 'api' ? 'Antigravity CLI' : 'Status-line sample');
           }
           metaEl.textContent = metaParts.join(' • ');
           metaEl.style.display = metaParts.length ? 'block' : 'none';
@@ -3035,6 +3037,9 @@ export function startLegacyDashboard(dashboardInit: DashboardInit, helpers: Lega
             updateQuota(message.quota, message.quotaFailure);
             break;
 
+          case 'accountQuota':
+            showAccountQuota(message.report);
+            break;
           case 'updateQuotaMap':
             updateQuotaMap(message.quotas);
             break;

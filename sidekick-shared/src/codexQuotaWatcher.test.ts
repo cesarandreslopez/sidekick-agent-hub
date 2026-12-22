@@ -30,7 +30,7 @@ function makeAccount(): SavedAccountProfile {
 }
 
 describe('CodexQuotaWatcher', () => {
-  it('emits live quota and writes an account-scoped snapshot', () => {
+  it('emits a session reading without guessing which account produced it', () => {
     const reader = makeReader();
     const rateLimits: CodexRateLimits = {
       primary: { used_percent: 42, window_minutes: 300, resets_at: 1_900_000_000 },
@@ -61,14 +61,13 @@ describe('CodexQuotaWatcher', () => {
     watcher.dispose();
 
     expect(reader.readAll).toHaveBeenCalled();
-    expect(writes).toHaveLength(1);
-    expect(writes[0].accountId).toBe('codex-account');
+    expect(writes).toHaveLength(0);
     expect(states[0]).toMatchObject({
       runtimeProvider: 'codex',
       providerId: 'codex',
       available: true,
-      accountLabel: 'Work',
-      accountDetail: 'codex@example.com',
+      accountLabel: undefined,
+      accountDetail: undefined,
       fiveHour: { utilization: 42 },
       sevenDay: { utilization: 7 },
     });

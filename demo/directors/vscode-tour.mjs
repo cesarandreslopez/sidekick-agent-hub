@@ -87,6 +87,13 @@ export async function record({ outDir }) {
     rec.still('vscode-session', 1_500);
     await sleep(3_200);
     await sample('session tab');
+    await dash.locator('#aq-panel').scrollIntoViewIfNeeded({ timeout: 5000 });
+    await caption(win, 'Compare quota across accounts');
+    rec.still('vscode-quota', 1_000);
+    await sleep(2_200);
+    await sample('account quota');
+    await dash.locator('#gauge-row').evaluate((node) => node.closest('body').scrollIntoView({block:'start'}));
+    await dash.locator('text="History"').first().scrollIntoViewIfNeeded();
 
     // 2. Usage history.
     step('beat 2: History');

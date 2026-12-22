@@ -289,6 +289,7 @@ export interface CodexTokenCountEvent {
 }
 
 export interface CodexRateLimits {
+  observedAt?: string;
   limit_id?: string;
   limit_name?: string | null;
   primary?: { used_percent: number; window_minutes?: number | null; resets_at?: number | null };

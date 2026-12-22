@@ -105,6 +105,7 @@ export class CodexQuotaWatcher implements Disposable {
   private fileWatcher: FSWatcher | null = null;
   private sessionPath: string | null = null;
   private lastEmissionKey: string | null = null;
+  private scanAccountId?: string;
   private lastLocalScanAt = Number.NEGATIVE_INFINITY;
   private lastLocalScanState: ProviderQuotaState<'codex'> | null = null;
   private running = false;
@@ -121,8 +122,11 @@ export class CodexQuotaWatcher implements Disposable {
     this.getActiveAccount =
       options.getActiveAccount ??
       (() => {
-        resolveActiveCodexAccount();
-        return getActiveCodexAccount();
+        const current = resolveActiveCodexAccount();
+        const active = getActiveCodexAccount();
+        return current.source === 'live' && active?.id === current.registryAccountId
+          ? active
+          : null;
       });
     this.readSnapshot = options.readSnapshot ?? readQuotaSnapshot;
     this.writeSnapshot = options.writeSnapshot ?? writeQuotaSnapshot;
@@ -195,6 +199,11 @@ export class CodexQuotaWatcher implements Disposable {
         this.refreshActiveSession();
       }, this.discoveryPollIntervalMs);
       this.discoveryTimer.unref?.();
+    }
+    if (this.scanAccountId !== account.id) {
+      this.scanAccountId = account.id;
+      this.lastLocalScanAt = Number.NEGATIVE_INFINITY;
+      this.lastLocalScanState = null;
     }
     this.refreshActiveSession(account);
   }
@@ -284,30 +293,24 @@ export class CodexQuotaWatcher implements Disposable {
       return;
     }
 
-    const cached = this.readSnapshot('codex', account.id);
-    const liveQuotaWithResetCredits: QuotaState = {
-      ...liveQuota,
-      resetCredits: liveQuota.resetCredits ?? cached?.resetCredits,
-    };
-    this.writeSnapshot('codex', account.id, liveQuotaWithResetCredits);
     if (this.workspaceId) {
       const sample: QuotaHistorySample = {
-        timestamp: liveQuotaWithResetCredits.capturedAt ?? new Date().toISOString(),
+        timestamp: liveQuota.capturedAt ?? new Date().toISOString(),
         runtimeProvider: 'codex',
-        providerId: account.id,
+        providerId: 'unattributed',
         workspaceId: this.workspaceId,
         fiveHour: {
-          utilization: liveQuotaWithResetCredits.fiveHour.utilization,
-          resetsAt: liveQuotaWithResetCredits.fiveHour.resetsAt,
+          utilization: liveQuota.fiveHour.utilization,
+          resetsAt: liveQuota.fiveHour.resetsAt,
         },
         sevenDay: {
-          utilization: liveQuotaWithResetCredits.sevenDay.utilization,
-          resetsAt: liveQuotaWithResetCredits.sevenDay.resetsAt,
+          utilization: liveQuota.sevenDay.utilization,
+          resetsAt: liveQuota.sevenDay.resetsAt,
         },
-        available: liveQuotaWithResetCredits.available,
-        error: liveQuotaWithResetCredits.error,
-        source: liveQuotaWithResetCredits.source,
-        stale: liveQuotaWithResetCredits.stale,
+        available: liveQuota.available,
+        error: liveQuota.error,
+        source: liveQuota.source,
+        stale: liveQuota.stale,
       };
       try {
         const result = this.appendHistorySample(sample);
@@ -324,11 +327,11 @@ export class CodexQuotaWatcher implements Disposable {
     this.emitState(
       enrichQuotaState(
         {
-          ...liveQuotaWithResetCredits,
+          ...liveQuota,
           runtimeProvider: 'codex',
           providerId: 'codex',
         },
-        account,
+        null,
       ),
     );
   }

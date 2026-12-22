@@ -12,7 +12,7 @@ import {
   readClaudeMaxCredentials,
   fetchQuota,
   appendQuotaHistorySample,
-  getActiveSavedAccount,
+  resolveActiveClaudeAccount,
   quotaHistoryWindow,
   QuotaPoller,
   readLiveClaudeOrganizationUuid,
@@ -45,6 +45,13 @@ export class QuotaService implements vscode.Disposable {
   private readonly _onQuotaError = new vscode.EventEmitter<string>();
   private _cachedQuota: QuotaState | null = null;
   private readonly _poller: QuotaPoller;
+  private _cacheKey?: string;
+  private identity() {
+    return JSON.stringify([
+      resolveActiveClaudeAccount({ selfHeal: false }),
+      readLiveClaudeOrganizationUuid(),
+    ]);
+  }
   private _refreshing = false;
   private readonly _disposables: vscode.Disposable[] = [];
 
@@ -54,6 +61,7 @@ export class QuotaService implements vscode.Disposable {
   constructor() {
     this._disposables.push(this._onQuotaUpdate, this._onQuotaError);
     this._poller = new QuotaPoller({
+      getIdentity: () => this.identity(),
       activeIntervalMs: 300_000,
       idleIntervalMs: 300_000,
       getAccessToken: async () => {
@@ -79,6 +87,8 @@ export class QuotaService implements vscode.Disposable {
   }
 
   async fetchQuota(): Promise<QuotaState> {
+    const key = this.identity();
+    if (key !== this._cacheKey) this._cachedQuota = null;
     const creds = await readClaudeMaxCredentials();
     if (!creds) {
       const state = this._unavailableState(NO_CREDENTIALS_ERROR);
@@ -91,6 +101,8 @@ export class QuotaService implements vscode.Disposable {
       organizationUuid: readLiveClaudeOrganizationUuid(),
     });
 
+    if (this.identity() !== key) return this._unavailableState('Account changed during refresh');
+    if (state.available) state.capturedAt ??= new Date().toISOString();
     // Keep stale quota only for retryable failures.
     if (shouldKeepCachedQuota(state) && this._cachedQuota?.available) {
       log('Fetch failed, using cached quota');
@@ -120,6 +132,7 @@ export class QuotaService implements vscode.Disposable {
       stamped.available && stamped.error
         ? { ...stamped, source: stamped.source ?? 'cache', stale: true }
         : stamped;
+    this._cacheKey = this.identity();
     this._cachedQuota = normalizedState;
     this._onQuotaUpdate.fire(normalizedState);
     this._recordHistorySample(normalizedState);
@@ -134,7 +147,7 @@ export class QuotaService implements vscode.Disposable {
   }
 
   getCachedQuota(): QuotaState | null {
-    return this._cachedQuota;
+    return this._cacheKey === this.identity() ? this._cachedQuota : null;
   }
 
   startRefresh(): void {
@@ -155,12 +168,12 @@ export class QuotaService implements vscode.Disposable {
   private _recordHistorySample(state: QuotaState): void {
     const workspaceId = getWorkspaceId();
     if (!workspaceId) return;
-    const account = getActiveSavedAccount('claude-code');
-    if (!account) return;
+    const account = resolveActiveClaudeAccount({ selfHeal: false });
+    if (account.source !== 'live' || !account.registryAccountId || state.stale) return;
     void appendQuotaHistorySample({
       timestamp: state.capturedAt ?? new Date().toISOString(),
       runtimeProvider: 'claude',
-      providerId: account.id,
+      providerId: account.registryAccountId,
       workspaceId,
       fiveHour: quotaHistoryWindow(state.fiveHour),
       sevenDay: quotaHistoryWindow(state.sevenDay),

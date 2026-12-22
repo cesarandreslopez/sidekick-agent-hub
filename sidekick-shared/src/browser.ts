@@ -538,6 +538,8 @@ export {
   quotaWindowLabel,
   quotaWindowShortLabel,
 } from './quota';
+export type { AccountQuotaReport } from './accountQuota';
+export type { ComparisonWindow } from './quotaComparison';
 export type { QuotaExtraUsage, QuotaLimitRow, QuotaWindow } from './quota';
 
 // Activity map (0.32): pure records, reducer, insights and renderers

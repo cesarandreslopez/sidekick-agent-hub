@@ -1579,10 +1579,10 @@ export class CodexRolloutParser {
         // aggregate one has been seen.
         if (e.rate_limits) {
           if (isAggregateCodexLimit(e.rate_limits.limit_id)) {
-            this.lastRateLimits = e.rate_limits;
+            this.lastRateLimits = { ...e.rate_limits, observedAt: timestamp };
             this.hasAggregateRateLimits = true;
           } else if (!this.hasAggregateRateLimits) {
-            this.lastRateLimits = e.rate_limits;
+            this.lastRateLimits = { ...e.rate_limits, observedAt: timestamp };
           }
         }
         // Usage data is nested under info (info can be null). Codex repeats an

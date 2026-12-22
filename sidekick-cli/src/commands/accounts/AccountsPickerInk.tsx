@@ -161,6 +161,7 @@ export function AccountsPickerInk({
               {'  '}
               <Text color="green">{row.view.isActive ? '* ' : '  '}</Text>
               {p.name.padEnd(widths.name)}
+              {row.view.quotaSummary && <Text color="cyan"> {row.view.quotaSummary}</Text>}
               {widths.email ? <Text dimColor> {p.email.padEnd(widths.email)}</Text> : ''}
               {widths.plan ? <Text dimColor> {p.plan.padEnd(widths.plan)}</Text> : ''}
               {'  '}

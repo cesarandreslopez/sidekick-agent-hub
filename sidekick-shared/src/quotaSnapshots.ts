@@ -114,6 +114,10 @@ function shouldKeepExistingSnapshot(existing: QuotaState, next: QuotaState): boo
   const nextAggregate = isAggregateCodexLimit(next.limitId);
   if (existingAggregate !== nextAggregate) return existingAggregate;
 
+  // A newer provider read can correct a misattributed legacy rollout, even
+  // when that rollout had a later reset or a higher utilization.
+  if (next.source === 'api' && snapshotTimeMs(next) > snapshotTimeMs(existing)) return false;
+  if (existing.source === 'api' && snapshotTimeMs(next) <= snapshotTimeMs(existing)) return true;
   // The plan's window layout changed (a window appeared or disappeared): the
   // reset times are not comparable, so the newer capture wins.
   if (windowPresenceChanged(existing, next)) {
@@ -179,6 +183,7 @@ export function writeQuotaSnapshot(
   accountId: string,
   quota: QuotaState,
 ): void {
+  if (quota.available === false) return;
   withSnapshotStoreLock(() => {
     const store = readStore();
     const index = store.snapshots.findIndex(
@@ -199,15 +204,22 @@ export function writeQuotaSnapshot(
         sample.source && sample.source !== 'cache' ? sample.source : (capturedSource ?? 'session'),
       stale: false,
       resetCredits:
-        quota.resetCredits ?? (providerId === 'codex' ? existingQuota?.resetCredits : undefined),
+        quota.resetCredits ??
+        (sample.source !== 'api' && providerId === 'codex'
+          ? existingQuota?.resetCredits
+          : undefined),
     };
 
     if (index >= 0 && shouldKeepExistingSnapshot(store.snapshots[index].quota, snapshot)) return;
 
+    // An authoritative Codex reading must not inherit another login's
+    // session metadata from the older shared-home rollout cache.
+    const replaceCodex = providerId === 'codex' && snapshot.source === 'api';
     const record: QuotaSnapshotRecord = {
       providerId,
       accountId,
-      quota: existingQuota ? carryApiOnlyFields(existingQuota, snapshot) : snapshot,
+      quota:
+        existingQuota && !replaceCodex ? carryApiOnlyFields(existingQuota, snapshot) : snapshot,
     };
     if (index >= 0) store.snapshots[index] = record;
     else store.snapshots.push(record);

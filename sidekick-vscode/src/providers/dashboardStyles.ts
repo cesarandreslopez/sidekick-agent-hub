@@ -21,6 +21,23 @@ export const DASHBOARD_STYLES = `
       padding: 12px;
     }
 
+    #aq-panel { margin:12px 0; font-variant-numeric:tabular-nums; }
+    .aq-toolbar,.aq-meter {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .aq-toolbar strong {margin-right:auto}
+    .aq-toolbar button {border:1px solid var(--vscode-contrastBorder,transparent);background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground);padding:4px 9px;cursor:pointer;border-radius:3px}
+    .aq-toolbar button:hover{background:var(--vscode-button-secondaryHoverBackground)}
+    #aq-model{width:100%;margin:8px 0;padding:5px;border:1px solid var(--sk-border-primary);background:var(--vscode-input-background);color:var(--vscode-input-foreground)}
+    .aq-card {padding:9px 0;border-top:1px solid var(--sk-border-primary);overflow-wrap:anywhere}
+    .aq-summary,.aq-note{display:block;margin:4px 0}
+    .aq-note,.aq-status{font-size:.9em;color:var(--vscode-descriptionForeground)}
+    .aq-name{font-weight:600;margin-right:8px}
+    .available .aq-status{color:var(--vscode-testing-iconPassed)}
+    .limited .aq-status{color:var(--vscode-editorWarning-foreground)}
+    .aq-meter{font-size:.93em;margin:5px 0}
+    .aq-track{min-width:56px;flex:1;height:6px;background:var(--vscode-progressBar-background);background:color-mix(in srgb,var(--vscode-foreground) 15%,transparent);position:relative;border-radius:4px}
+    .aq-fill{display:block;height:100%;background:var(--vscode-charts-blue);border-radius:4px}
+    .aq-pace{position:absolute;top:-2px;height:10px;border-left:2px solid var(--vscode-foreground)}
+    .unknown .aq-fill{background:var(--vscode-descriptionForeground)}
     .header {
       display: flex;
       flex-wrap: wrap;

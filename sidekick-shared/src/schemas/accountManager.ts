@@ -164,6 +164,7 @@ export const accountHealthSchema = z.object({
 }) satisfies z.ZodType<AccountHealth>;
 
 export const accountViewSchema = z.object({
+  quotaSummary: z.string().optional(),
   id: z.string(),
   providerId: accountProviderIdSchema,
   label: z.string().optional(),

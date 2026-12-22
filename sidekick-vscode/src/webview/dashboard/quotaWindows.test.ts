@@ -164,6 +164,6 @@ describe('quotaSectionTooltip', () => {
         },
         'antigravity',
       ),
-    ).toBe('Antigravity subscription quota (from status-line probe)');
+    ).toBe('Antigravity subscription quota');
   });
 });

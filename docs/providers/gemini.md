@@ -2,10 +2,10 @@
 
 Sidekick monitors sessions and subscription quota for **both** Google coding agents as separate providers so their sessions, rate limits, and quota history never collide:
 
-| Product                | Provider ID   | CLI alias    | Quota source                                                                                        | Session source                                                                   | Multi-account switching                |
-| ---------------------- | ------------- | ------------ | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------- |
-| **Google Gemini CLI**  | `gemini`      | `gemini-cli` | Google Cloud Code Assist API (`loadCodeAssist` + `retrieveUserQuota`)                               | `~/.gemini/tmp/<project>/chats/session-*.jsonl` (and legacy `.json`)             | Supported (`GEMINI_CLI_HOME` profiles) |
-| **Google Antigravity** | `antigravity` | `agy`        | Official `agy -p /usage --output-format json` CLI probe (plus optional `sidekick statusline` cache) | `~/.gemini/antigravity[-cli]/brain/<id>/.system_generated/logs/transcript.jsonl` | Not supported (OS-keychain-managed)    |
+| Product                | Provider ID   | CLI alias    | Quota source                                                                      | Session source                                                                   | Multi-account switching                |
+| ---------------------- | ------------- | ------------ | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | -------------------------------------- |
+| **Google Gemini CLI**  | `gemini`      | `gemini-cli` | Google Cloud Code Assist API (`loadCodeAssist` + `retrieveUserQuota`)             | `~/.gemini/tmp/<project>/chats/session-*.jsonl` (and legacy `.json`)             | Supported (`GEMINI_CLI_HOME` profiles) |
+| **Google Antigravity** | `antigravity` | `agy`        | Official `agy usage --json` CLI probe (plus optional `sidekick statusline` cache) | `~/.gemini/antigravity[-cli]/brain/<id>/.system_generated/logs/transcript.jsonl` | Not supported (OS-keychain-managed)    |
 
 !!! note "Monitoring and quota only"
 
@@ -51,11 +51,11 @@ Version 0.35.0 includes [offline rates](../configuration/model-resolution.md#off
 
 Orchestrator can use different models for planning and execution. Sidekick estimates each call when the transcript identifies the model. When only the Orchestrator ID is available, the cost stays unknown.
 
-### Subscription Quota (`agy -p /usage` + Optional `statusLine` Cache)
+### Subscription Quota (`agy usage --json` + Optional `statusLine` Cache)
 
 Sidekick fetches live Antigravity quota **out of the box** whenever the `agy` CLI is installed and signed in—no `statusLine` setup required:
 
-1. **On-demand live fetch**: Sidekick runs the official `agy -p /usage --output-format json` print command with `AGY_CLI_DISABLE_AUTO_UPDATE=true` (zero tokens consumed, no conversation created, and no background auto-update downloads) and caches the snapshot in `~/.config/sidekick/quota-snapshots.json`.
+1. **On-demand live fetch**: Sidekick runs `agy usage --json` (falling back to `agy -p /usage --output-format json` on older CLIs) with `AGY_CLI_DISABLE_AUTO_UPDATE=true` (zero tokens consumed, no conversation created, and no background auto-update downloads) and caches the snapshot in `~/.config/sidekick/quota-snapshots.json`.
 2. **Clear per-family buckets everywhere**: Both **Gemini Models** (`5-Hour (Gemini)`, `Weekly (Gemini)`) and **Claude and GPT models** (`5-Hour (Claude/GPT)`, `Weekly (Claude/GPT)`) are labeled distinctly across `sidekick quota`, `sidekick dashboard`, `sidekick statusline`, `state.json`, notifications, and the VS Code Session Analytics dashboard.
 3. **Optional zero-latency `statusLine` cache**: Just like Claude Code, you can optionally point Antigravity's `statusLine` at Sidekick in `~/.gemini/antigravity-cli/settings.json` so fresh (<5 minute) snapshots are already warm without spawning `agy`:
 

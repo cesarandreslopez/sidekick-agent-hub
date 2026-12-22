@@ -111,6 +111,21 @@ describe('quotaSnapshots', { timeout: 30_000 }, () => {
     ).toEqual([]);
   });
 
+  it('lets the API correct a legacy rollout with a later reset', () => {
+    writeQuotaSnapshot('codex', 'B', {
+      ...makeQuotaState(93),
+      source: 'session',
+      capturedAt: '2026-05-19T10:00:00Z',
+      fiveHour: { utilization: 93, resetsAt: '2026-05-19T15:00:00Z' },
+    });
+    writeQuotaSnapshot('codex', 'B', {
+      ...makeQuotaState(10),
+      source: 'api',
+      capturedAt: '2026-05-19T10:01:00Z',
+      fiveHour: { utilization: 10, resetsAt: '2026-05-19T14:00:00Z' },
+    });
+    expect(readQuotaSnapshot('codex', 'B')?.fiveHour.utilization).toBe(10);
+  });
   it('does not replace a newer account snapshot with an older sample', () => {
     writeQuotaSnapshot('codex', 'codex-1', {
       ...makeQuotaState(49),

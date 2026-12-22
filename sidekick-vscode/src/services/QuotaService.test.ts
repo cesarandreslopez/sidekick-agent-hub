@@ -37,6 +37,7 @@ vi.mock('vscode', () => ({
 }));
 
 vi.mock('sidekick-shared', () => ({
+  resolveActiveClaudeAccount: () => ({ source: 'none' }),
   readClaudeMaxCredentials: (...args: unknown[]) => mockReadClaudeMaxCredentials(...args),
   fetchQuota: (...args: unknown[]) => mockFetchQuota(...args),
   readLiveClaudeOrganizationUuid: (...args: unknown[]) =>

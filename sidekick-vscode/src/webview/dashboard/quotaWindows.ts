@@ -75,7 +75,7 @@ export function quotaSectionTooltip(
   if (providerId === 'antigravity' || quota?.providerId === 'antigravity') {
     return quota?.planLabel
       ? `Antigravity (${quota.planLabel}) subscription quota`
-      : 'Antigravity subscription quota (from status-line probe)';
+      : 'Antigravity subscription quota';
   }
   return quota?.planLabel
     ? `Claude ${quota.planLabel} subscription usage limits`

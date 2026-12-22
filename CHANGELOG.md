@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.36.0] - 2026-12-21
+
+### Added
+
+- Compare saved Claude Code, Codex and Gemini CLI logins with `sidekick quota --accounts --refresh`. Read the cache with `--accounts --json` and inspect model limits with `--model`. Eligible Claude and Codex credits can be redeemed interactively with `--redeem` after confirmation.
+- Session Analytics shows saved accounts side by side, with used and remaining bars, pace markers, estimated capacity and reset countdowns. The Accounts view and quick pick show quota beside credential health.
+- Optional HTTP v1 and CLIProxyAPI sources appear separately. Antigravity prefers `agy usage --json` with a fallback for older CLIs.
+
+### Fixed
+
+- Late Claude responses and cached failures no longer follow an account switch. Codex rollouts keep their observation time and cannot overwrite another login’s quota. Quota history throttles each account independently.
+
 ## [0.35.1] - 2026-12-21
 
 ### Changed
