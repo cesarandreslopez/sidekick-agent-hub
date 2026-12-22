@@ -220,7 +220,10 @@ export async function getAccountQuotaReport(options: AccountQuotaOptions = {}) {
   const rows = readAccountQuotas(options);
   const externalSources =
     options.account || options.provider ? [] : await externalQuotas(!!options.refresh);
-  const next = rows.flatMap((row) => (row.reopensAt ? [row.reopensAt] : [])).sort()[0];
+  const next = rows
+    .flatMap((row) => (row.reopensAt ? [row.reopensAt] : []))
+    .sort()
+    .at(0);
   return {
     version: 1,
     accounts: rows.map(({ identity: _identity, ...row }) => row),
