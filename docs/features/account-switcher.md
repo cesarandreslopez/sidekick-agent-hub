@@ -2,6 +2,8 @@
 
 Sidekick keeps several Claude Code, Codex, and Gemini CLI logins on one machine and switches between them without `/logout` cycles. It works the same in VS Code and the CLI: every account you sign in to is saved as a profile, the live login is verified after each switch, and expiring credentials are flagged before they fail.
 
+[Compare quota across saved logins](account-quota.md) before switching. Refresh in Session Analytics or run `sidekick quota --accounts --refresh`. The optional VS Code auto-switch checks fresh, verified candidate readings.
+
 ## What gets switched
 
 Both CLIs read one live credential store: the `Claude Code-credentials` macOS Keychain item (or `~/.claude/.credentials.json` on Linux and Windows) and `~/.codex/auth.json`. Switching writes the chosen profile into that store, so anything that reads it follows the switch once it restarts:
@@ -40,7 +42,7 @@ To sign in to a _second_ account without disturbing the current one, use **Add A
 
 ## VS Code
 
-![The Accounts view in the Agent Hub sidebar](../images/demo/v1/vscode-accounts.png)
+![The Accounts view in the Agent Hub sidebar](../images/demo/v2/vscode-accounts.png)
 
 **Accounts view.** The Agent Hub sidebar has an **Accounts** view grouped by provider. Each row shows the label, email, plan, and credential health; the current account has a check mark. Hover an account for the exact expiry times. The inline icons switch, sign in again, or open a terminal as that account; right-click for the full menu including remove. The title bar has **Add Account**, **Refresh**, and **Undo** (shown when there is a switch to revert).
 
@@ -104,7 +106,7 @@ The legacy `sidekick account --…` flags keep working and print the modern equi
 
 Press `A` in `sidekick dashboard` for the accounts overlay: `Enter` switches, `u` undoes. The status bar shows the active account coloured by health. Adding accounts, signing in again, and subshells need the raw terminal, so the overlay points you at the matching `sidekick accounts` command.
 
-![The accounts overlay in sidekick dashboard](../images/demo/v1/cli-accounts.png)
+![The accounts overlay in sidekick dashboard](../images/demo/v2/cli-accounts.png)
 
 ## Credential health
 

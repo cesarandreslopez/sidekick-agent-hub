@@ -75,6 +75,7 @@ nav:
   - CLI:
       - Dashboard & Commands: features/cli.md
       - Account Switcher: features/account-switcher.md
+      - Compare account quota: features/account-quota.md
       - MCP Facts Server: features/mcp.md
   - VS Code Features:
       - Inline Completions: features/inline-completions.md

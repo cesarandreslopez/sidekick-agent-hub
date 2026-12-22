@@ -15,6 +15,7 @@
  * appear on screen, and some labels decode Claude's folder names by turning
  * every '-' back into '/'.
  */
+import { createHash } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -169,6 +170,16 @@ export function seedAccountsAndQuota(paths, now = Date.now()) {
     snapshots: [{ providerId: 'claude-code', accountId: DEMO_ACCOUNTS[0].id, quota: claudeQuota }],
   };
   writeFileSync(join(paths.config, 'quota-snapshots.json'), JSON.stringify(snapshots, null, 2));
+
+  // Synthetic profile-bound readings for the account comparison.
+  const quotaDir = join(paths.config, 'account-quota');
+  mkdirSync(quotaDir,{ recursive:true });
+  registry.accounts.forEach((p,i)=>{
+    const key = createHash('sha256').update(JSON.stringify([p.providerId,p.id,p.addedAt,null,null,p.email])).digest('hex');
+    const quota = {...claudeQuota, providerId:p.providerId, source:'api', capturedSource:'api', planLabel:['Max','Pro','Plus'][i],
+      fiveHour:{...claudeQuota.fiveHour,utilization:[38,16,53][i]},sevenDay:{...claudeQuota.sevenDay,utilization:[27,100,42][i]}};
+    writeFileSync(join(quotaDir,key+'.json'), JSON.stringify({identity:'example-'+i,quota}));
+  });
 
   // A demo login for the live Claude home. The tokens are obviously fake and never
   // leave the machine: the network shims answer the usage endpoint locally and

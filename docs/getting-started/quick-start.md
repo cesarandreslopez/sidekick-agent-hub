@@ -2,7 +2,7 @@
 
 In a few minutes you'll see what your agent is doing and what it costs, in VS Code or the terminal. The AI features (on-demand completions, code transforms, commit messages) are there when you want them.
 
-![VS Code: Session Analytics, Activity Map, History and Accounts](../images/demo/v1/vscode-tour.gif)
+![VS Code: Session Analytics, Activity Map, History and Accounts](../images/demo/v2/vscode-tour.gif)
 
 After [installing](installation.md) the extension, start a Claude Code, Codex, or OpenCode session in your project. Monitoring reads the session files the agent writes, so it needs no further setup. The AI features need an [inference provider](provider-setup.md).
 
@@ -12,7 +12,7 @@ After [installing](installation.md) the extension, start a Claude Code, Codex, o
 2. The Session Analytics dashboard shows tokens, cost, context fill, and quota for the session in progress
 3. Below it, the Accounts view, Mind Map, Activity Map, Kanban Board, and six more views start collapsed — click a section header to expand the one you need
 
-![Session Analytics: context window and quota gauges](../images/demo/v1/vscode-session.png)
+![Session Analytics: context window and quota gauges](../images/demo/v2/vscode-session.png)
 
 ## Watch the Activity Map
 

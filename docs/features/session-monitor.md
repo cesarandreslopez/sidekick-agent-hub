@@ -10,7 +10,7 @@ Click the **Agent Hub** icon in the activity bar (left sidebar) to access all mo
 
 ## Session Analytics Dashboard
 
-![Session tab: context window and 5-Hour / 7-Day quota gauges](../images/demo/v1/vscode-session.png)
+![Session tab: context window and 5-Hour / 7-Day quota gauges](../images/demo/v2/vscode-session.png)
 
 The dashboard has four tabs: **Session** (the live session), **Summary**, **History**, and **Health**. The Session tab provides:
 

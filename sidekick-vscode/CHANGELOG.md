@@ -5,6 +5,17 @@ All notable changes to the Sidekick Agent Hub VS Code extension will be document
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.36.0] - 2026-12-21
+
+### Added
+
+- Session Analytics shows saved accounts side by side, with used and remaining bars, pace markers, estimated capacity and reset countdowns. The Accounts view and quick pick show quota beside credential health.
+- Optional HTTP v1 and CLIProxyAPI sources appear separately. Antigravity prefers `agy usage --json` with a fallback for older CLIs.
+
+### Fixed
+
+- Late Claude responses and cached failures no longer follow an account switch. Codex rollouts keep their observation time and cannot overwrite another login’s quota. Quota history throttles each account independently.
+
 ## [0.35.1] - 2026-12-21
 
 ### Changed

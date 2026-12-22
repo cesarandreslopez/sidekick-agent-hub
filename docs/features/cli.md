@@ -2,7 +2,7 @@
 
 The Sidekick CLI follows Claude Code, Codex, and OpenCode sessions in a full-screen terminal dashboard, and answers what they cost from one-shot commands such as `sidekick quota`, `sidekick blocks`, and `sidekick daily` — standalone, no VS Code required. It reads and writes the same `~/.config/sidekick/` data files as the VS Code extension (see [Shared Data Layer](#shared-data-layer)).
 
-![The Sidekick CLI dashboard following a live session](../images/demo/v1/cli-dashboard.gif)
+![The Sidekick CLI dashboard following a live session](../images/demo/v2/cli-dashboard.gif)
 
 !!! warning "Package name vs binary name"
 
@@ -681,6 +681,8 @@ sidekick peak --json
 
 ### Quota
 
+Use `sidekick quota --accounts --refresh` to [compare saved logins](account-quota.md), then `sidekick quota --accounts --json` for the cached report. Use `--all` for the provider overview.
+
 ```bash
 sidekick quota
 ```
@@ -690,14 +692,14 @@ Provider-aware quota and rate-limit display. The command detects the active prov
 - **Claude Code**: Shows Claude subscription quota (Pro, Max, or Ultra) — the 5-hour and 7-day windows with color-coded progress bars, projected end-of-window utilization, and reset countdowns, titled with the plan name (`Subscription Quota (plan: Ultra)`). Ultra has no 5-hour session limit, so its 5-Hour row is replaced by a `Session  no 5-hour limit on Ultra` note instead of a misleading `0%`. Every extra meter the usage endpoint reports follows the weekly row, such as `7-Day (Fable)` with a note on how much of the weekly limit Fable may use, plus two usage-credit rows that keep the balance and the cap apart: `Usage credits  $100.00 available` (the prepaid balance) and `Spend limit  $0.00 of $40.00 used this month` (the monthly cap on how much of it may be spent). When the balance cannot be read, the `Usage credits` row shows only whether credits are on or off and never substitutes the cap. Requires active Claude Code credentials (read from the system Keychain on macOS, or `~/.claude/.credentials.json` on Linux/Windows). JSON output includes `projectedFiveHour` and `projectedSevenDay`, and (0.28.3+) `fiveHour.absent`, `planLabel`, `limits`, and `extraUsage` (0.30.3+: with `extraUsage.balance`, the prepaid balance in minor units, next to `monthlyLimit`, the spend limit).
 - **Codex**: Fetches the Codex usage API on every command — each window with progress bars, projected end-of-window utilization, and reset countdowns. Windows are named by their reported length (`5-Hour`, `Weekly`); a plan that reports only one window shows one row. The output also lists available **reset credits** and each credit's expiration. Session logs and cached samples are fallbacks if the API fails.
 - **Gemini CLI (`--provider gemini` / `gemini-cli`)**: Queries Google Cloud Code Assist (`loadCodeAssist` + `retrieveUserQuota`) using OAuth credentials from `~/.gemini/oauth_creds.json` (honouring `GEMINI_CLI_HOME`), showing 24-hour `Pro (24h)` and `Flash (24h)` headline bars, per-model buckets, and the detected subscription tier (`Free`, `Gemini Code Assist Standard`, `Gemini Code Assist Enterprise`). Expired tokens refresh automatically when OAuth client credentials are available; otherwise Sidekick falls back to cached snapshots.
-- **Antigravity (`--provider antigravity` / `agy`)**: Queries live quota out of the box via `agy -p /usage --output-format json` (with `AGY_CLI_DISABLE_AUTO_UPDATE=true`, zero tokens consumed) and reuses fresh (<5 minute) snapshots from `sidekick statusline` when configured. Both **Gemini** (`5-Hour (Gemini)`, `Weekly (Gemini)`) and **Claude/GPT** (`5-Hour (Claude/GPT)`, `Weekly (Claude/GPT)`) buckets are labeled distinctly. Pass `--refresh` to force a fresh `agy` query. See the [Gemini CLI & Antigravity guide](../providers/gemini.md).
+- **Antigravity (`--provider antigravity` / `agy`)**: Queries live quota out of the box via `agy usage --json` (with `AGY_CLI_DISABLE_AUTO_UPDATE=true`, zero tokens consumed) and reuses fresh (<5 minute) snapshots from `sidekick statusline` when configured. Both **Gemini** (`5-Hour (Gemini)`, `Weekly (Gemini)`) and **Claude/GPT** (`5-Hour (Claude/GPT)`, `Weekly (Claude/GPT)`) buckets are labeled distinctly. Pass `--refresh` to force a fresh `agy` query. See the [Gemini CLI & Antigravity guide](../providers/gemini.md).
 - **OpenCode / z.ai**: OpenCode itself provides no native rate-limit data, but when z.ai Coding Plan credentials are available, `sidekick quota --provider opencode` can auto-route to authoritative z.ai quota (5-Hour / Weekly, with projected end-of-window utilization). Use `sidekick quota --provider zai` to request it explicitly.
 
 All providers render in a unified table with aligned `now` (current utilization), `projected` (estimated end-of-window utilization, shown as `—` when it can't be computed), and `resets` columns.
 
 In `sidekick dashboard`, the Summary tab of the Sessions panel shows the same quota beside the open five-hour [billing block](#billing-blocks):
 
-![Quota and the active billing block in the dashboard's Summary tab](../images/demo/v1/cli-quota.png)
+![Quota and the active billing block in the dashboard's Summary tab](../images/demo/v2/cli-quota.png)
 
 When quota data is unavailable, the command emits structured failure output instead of relying on a generic error string. JSON responses can include `failureKind`, `httpStatus`, and `retryAfterMs` so callers can distinguish auth failures, rate limits, transient network/server failures, and unexpected responses. In the CLI dashboard, the Sessions panel keeps a compact inline quota/rate-limit state visible even when data is unavailable, and quota failure toasts only appear when the failure state changes.
 

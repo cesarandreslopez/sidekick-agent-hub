@@ -5,6 +5,17 @@ All notable changes to the Sidekick Agent Hub CLI will be documented in this fil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.36.0] - 2026-12-21
+
+### Added
+
+- Compare saved Claude Code, Codex and Gemini CLI logins with `sidekick quota --accounts --refresh`. Read the cache with `--accounts --json` and inspect model limits with `--model`. Eligible Claude and Codex credits can be redeemed interactively with `--redeem` after confirmation.
+- Optional HTTP v1 and CLIProxyAPI sources appear separately. Antigravity prefers `agy usage --json` with a fallback for older CLIs.
+
+### Fixed
+
+- Late Claude responses and cached failures no longer follow an account switch. Codex rollouts keep their observation time and cannot overwrite another login’s quota. Quota history throttles each account independently.
+
 ## [0.35.1] - 2026-12-21
 
 Version aligned with the VS Code extension and shared library. The new inference defaults apply to the extension. CLI dashboard summaries keep their existing model settings.

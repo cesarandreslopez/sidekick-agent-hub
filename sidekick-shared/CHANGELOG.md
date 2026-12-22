@@ -5,6 +5,17 @@ All notable changes to sidekick-shared will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.36.0] - 2026-12-21
+
+### Added
+
+- Added `readAccountQuotas`, `getAccountQuotaReport`, comparison types and a separate cache for profile-verified readings. Scoped refresh uses existing access tokens and checks the profile again before saving.
+- Optional HTTP v1 and CLIProxyAPI sources appear separately. Antigravity prefers `agy usage --json` with a fallback for older CLIs.
+
+### Fixed
+
+- Late Claude responses and cached failures no longer follow an account switch. Codex rollouts keep their observation time and cannot overwrite another login’s quota. Quota history throttles each account independently.
+
 ## [0.35.1] - 2026-12-21
 
 Version aligned with the VS Code extension and CLI. The extension uses the Sonnet 5.6, Opus 5.6 and GPT-6.3 Astra support introduced in 0.35.0. The shared API and pricing tables are unchanged.

@@ -2,7 +2,11 @@
 
 **See what your AI coding agents are doing, and what they cost.** Live monitoring for Claude Code, Codex, Gemini CLI, Antigravity and OpenCode sessions in VS Code, with the same views in your terminal.
 
-![Sidekick in VS Code: Session Analytics and the Activity Map following a live session, the usage history, and the Accounts view](https://raw.githubusercontent.com/cesarandreslopez/sidekick-agent-hub/main/assets/demo/v1/vscode-tour.gif)
+![Sidekick in VS Code: Session Analytics and the Activity Map following a live session, the usage history, and the Accounts view](https://raw.githubusercontent.com/cesarandreslopez/sidekick-agent-hub/main/assets/demo/v2/vscode-tour.gif)
+
+New in **0.36.0** — Open **Session Analytics → Account quota** and select **Refresh** to [compare saved accounts](https://cesarandreslopez.github.io/sidekick-agent-hub/features/account-quota/). Check model-specific limits, switch between used and remaining quota, and see when capacity returns.
+
+![Account quota comparison](https://raw.githubusercontent.com/cesarandreslopez/sidekick-agent-hub/main/assets/demo/v2/vscode-quota.png)
 
 Coding agents work out of sight. Tokens burn in the background, the context window fills up without warning, and when a session ends, what it learned is gone. Sidekick reads the session files your agent already writes and shows you:
 
@@ -83,11 +87,11 @@ Works with any Claude plan that includes Claude Code: Pro, Max, or Ultra.
 
 - **[Session Analytics](https://cesarandreslopez.github.io/sidekick-agent-hub/features/session-monitor/)** — the session's context window, your plan's quota with projections (Claude 5-hour/weekly, Codex rate limits, Gemini CLI 24-hour Pro/Flash buckets, Antigravity status-line quota, and z.ai, with a cross-provider switcher whenever 2+ subscriptions are detected), cost, tokens and cache, the open five-hour billing block, a **History** tab (by day, model and tool, with a previous-period overlay, project filter, and 13-week quota heatmap) and a **Health** tab with doctor checks
 
-![Session Analytics: context window and quota gauges](https://raw.githubusercontent.com/cesarandreslopez/sidekick-agent-hub/main/assets/demo/v1/vscode-session.png)
+![Session Analytics: context window and quota gauges](https://raw.githubusercontent.com/cesarandreslopez/sidekick-agent-hub/main/assets/demo/v2/vscode-session.png)
 
 - **Accounts** — sidebar view of every saved Claude Code, Codex, and Gemini CLI account grouped by provider with credential health, plus a status bar badge once an account is saved; switch, sign in again, open a terminal as an account, or undo from there. See [Account Switcher](https://cesarandreslopez.github.io/sidekick-agent-hub/features/account-switcher/)
 
-![Accounts view](https://raw.githubusercontent.com/cesarandreslopez/sidekick-agent-hub/main/assets/demo/v1/vscode-accounts.png)
+![Accounts view](https://raw.githubusercontent.com/cesarandreslopez/sidekick-agent-hub/main/assets/demo/v2/vscode-accounts.png)
 
 ### Keep the context
 
@@ -137,7 +141,7 @@ npm install -g sidekick-agent-hub    # requires Node.js 20+ (22.15+ to read comp
 sidekick dashboard
 ```
 
-![The Sidekick terminal dashboard following a live session](https://raw.githubusercontent.com/cesarandreslopez/sidekick-agent-hub/main/assets/demo/v1/cli-dashboard.gif)
+![The Sidekick terminal dashboard following a live session](https://raw.githubusercontent.com/cesarandreslopez/sidekick-agent-hub/main/assets/demo/v2/cli-dashboard.gif)
 
 Browse sessions, tasks, decisions, knowledge notes, live event streams, charts, and the activity map in a full-screen TUI. Nine panels including an Events panel for real-time session activity, a Charts panel with tool frequency, event distribution, activity heatmap, and pattern analysis, and a Map panel with the live activity map and its insights. `sidekick map --follow` draws the map alone in any terminal split. Press `?` for keybindings. Standalone commands (`sidekick tasks`, `sidekick decisions`, `sidekick notes`, `sidekick stats`, `sidekick handoff`, `sidekick search`, `sidekick history`, `sidekick context`, `sidekick extract`, `sidekick quota`, `sidekick accounts`, `sidekick status`, `sidekick peak`, `sidekick today`, `sidekick doctor`, `sidekick statusline`, `sidekick blocks`, `sidekick daily`/`weekly`/`monthly`/`sessions`, `sidekick import`, `sidekick report`, `sidekick dump`, `sidekick map`) run one-shot queries without the TUI, and `sidekick mcp` serves read-only Sidekick facts over MCP stdio. See the [CLI Dashboard docs](https://cesarandreslopez.github.io/sidekick-agent-hub/features/cli/) for the full guide.
 
