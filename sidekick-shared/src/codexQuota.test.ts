@@ -315,13 +315,17 @@ describe('codexQuota', () => {
       dispose: vi.fn(),
     } as unknown as CodexProvider;
 
+    const writeSnapshot = vi.fn();
     const quota = resolveCodexQuotaFromLocalSources({
       provider,
       workspacePath: '/workspace',
       codexHome,
-      activeAccount: null,
+      writeSnapshot,
+      activeAccount: { id: 'B', providerId: 'codex', label: 'B', addedAt: '2026-05-19T10:16:00Z' },
     });
 
+    expect(writeSnapshot).not.toHaveBeenCalled();
+    expect(quota?.accountLabel).toBeUndefined();
     expect(quota).toMatchObject({
       runtimeProvider: 'codex',
       available: true,

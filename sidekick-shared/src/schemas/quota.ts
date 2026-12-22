@@ -94,6 +94,8 @@ export const quotaFreshnessSchema = z.enum(['fresh', 'aging', 'stale']) satisfie
 >;
 
 export const codexResetCreditSchema = z.object({
+  id: z.string().optional(),
+  remaining: z.number().optional(),
   title: z.string().optional(),
   status: z.string(),
   resetType: z.string().optional(),
@@ -175,6 +177,7 @@ export const runtimeQuotaProviderSchema = z.enum(
 
 /** Fields ProviderQuotaState adds on top of QuotaState, minus the provider tag. */
 const providerQuotaExtensionShape = {
+  accountId: z.string().optional(),
   accountLabel: z.string().optional(),
   accountDetail: z.string().optional(),
   peakHours: peakHoursStateSchema.nullable().optional(),

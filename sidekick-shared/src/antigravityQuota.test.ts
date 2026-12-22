@@ -191,6 +191,18 @@ describe('parseAntigravityCliUsageJson & fetchAntigravityQuotaFromCli', () => {
     });
   });
 
+  it('uses legacy print mode only when the usage subcommand is unavailable', async () => {
+    const execImpl = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('unknown command usage'))
+      .mockResolvedValueOnce({ stdout: realUsageJson, stderr: '' });
+    const quota = await fetchAntigravityQuotaFromCli({
+      binaryPath: '/usr/local/bin/agy',
+      execImpl,
+    });
+    expect(quota.available).toBe(true);
+    expect(execImpl.mock.calls[1][1].slice(0, 2)).toEqual(['-p', '/usage']);
+  });
   it('invokes agy with AGY_CLI_DISABLE_AUTO_UPDATE=true and classifies auth/network errors', async () => {
     const execImpl = vi.fn(async () => ({ stdout: realUsageJson, stderr: '' }));
     const live = await fetchAntigravityQuotaFromCli({
@@ -203,7 +215,7 @@ describe('parseAntigravityCliUsageJson & fetchAntigravityQuotaFromCli', () => {
     expect(live.fiveHourLabel).toBe('5-Hour (Gemini)');
     expect(execImpl).toHaveBeenCalledWith(
       '/usr/local/bin/agy',
-      ['-p', '/usage', '--output-format', 'json', '--print-timeout', '15s'],
+      ['usage', '--json'],
       expect.objectContaining({
         env: expect.objectContaining({ AGY_CLI_DISABLE_AUTO_UPDATE: 'true' }),
       }),

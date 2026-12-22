@@ -642,6 +642,12 @@ export class DashboardViewProvider implements vscode.WebviewViewProvider, vscode
   private _handleDashboardWebviewMessage(message: DashboardWebviewMessage): void {
     log(`Dashboard: received message from webview: ${message.type}`);
     switch (message.type) {
+      case 'readAccountQuota':
+        void this._sendAccountQuota(
+          message.refresh === true,
+          typeof message.model === 'string' ? message.model.slice(0, 120) : '',
+        );
+        break;
       case 'webviewError':
         logError(
           `Dashboard webview error${message.line ? ` (line ${message.line})` : ''}`,
@@ -674,6 +680,7 @@ export class DashboardViewProvider implements vscode.WebviewViewProvider, vscode
         this._sendPlanHistory();
         void this._sendQuotaHistory();
         this._webviewReady = true;
+        void this._sendAccountQuota(false);
         // A tab a command asked for while the view was opening. Posted last,
         // after the webview restores its own saved tab, so the command wins.
         if (this._pendingTab) {
@@ -1967,6 +1974,18 @@ export class DashboardViewProvider implements vscode.WebviewViewProvider, vscode
   }
 
   /** Push all known per-provider quotas so the webview can show switcher pills when 2+ exist. */
+  private _accountReportRequest = 0;
+  private async _sendAccountQuota(refresh: boolean, model = '') {
+    const request = ++this._accountReportRequest;
+    try {
+      const { getAccountQuotaReport } = await import('sidekick-shared');
+      const report = await getAccountQuotaReport({ refresh, model });
+      if (request === this._accountReportRequest)
+        this._postMessage({ type: 'accountQuota', report });
+    } catch {
+      if (request === this._accountReportRequest) this._postMessage({ type: 'accountQuota' });
+    }
+  }
   private _postQuotaMap(): void {
     const expected = this._expectedQuotaOrigin();
     const quotas: Partial<

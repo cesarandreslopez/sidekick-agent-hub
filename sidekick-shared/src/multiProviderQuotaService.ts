@@ -142,6 +142,8 @@ export class MultiProviderQuotaService implements Disposable {
   private peakHoursErrorLogged = false;
   private claudeDormant = false;
   private accountSubscription: Disposable | null = null;
+  private generation = 0;
+  private accountKey?: string;
   private pollInFlight = false;
   private pendingWake = false;
 
@@ -218,6 +220,7 @@ export class MultiProviderQuotaService implements Disposable {
   stopPolling(): void {
     if (!this.polling) return;
     this.polling = false;
+    this.generation++;
     this.claudeDormant = false;
     if (this.timer) {
       clearTimeout(this.timer);
@@ -403,10 +406,23 @@ export class MultiProviderQuotaService implements Disposable {
     this.pollInFlight = true;
     this.pendingWake = false;
 
+    const generation = this.generation;
+    const current = () =>
+      generation === this.generation &&
+      this.polling &&
+      this.accountKey === JSON.stringify(this.readClaudeAccount());
     try {
       let accountPresent = false;
       try {
-        accountPresent = this.readClaudeAccount().source !== 'none';
+        const account = this.readClaudeAccount();
+        const key = JSON.stringify(account);
+        if (key !== this.accountKey) {
+          this.lastSuccessfulClaudeState = null;
+          this.lastEmittedClaudeState = null;
+          this.resetTransientFailureState();
+          this.accountKey = key;
+        }
+        accountPresent = account.source !== 'none';
       } catch {
         accountPresent = false;
       }
@@ -426,6 +442,7 @@ export class MultiProviderQuotaService implements Disposable {
       this.claudeDormant = false;
       await this.refreshPeakHours();
       const creds = await this.readClaudeCredentials();
+      if (!current()) return;
       if (!creds) {
         this.handleUnavailableState(
           makeUnavailableClaudeState('Renew your Claude login to view quota', 'auth'),
@@ -434,6 +451,8 @@ export class MultiProviderQuotaService implements Disposable {
       }
 
       const state = await this.fetchClaudeQuota(creds.accessToken);
+      if (state.available) state.capturedAt ??= new Date().toISOString();
+      if (!current()) return;
       if (!state.available) {
         this.handleUnavailableState({
           ...state,
@@ -458,6 +477,11 @@ export class MultiProviderQuotaService implements Disposable {
         source: state.source ?? 'api',
       });
     } catch (error) {
+      try {
+        if (!current()) return;
+      } catch {
+        return;
+      }
       if (this.transientFailureStreak === 0) {
         this.log?.('[Quota] Poll error', error);
       }
@@ -475,6 +499,11 @@ export class MultiProviderQuotaService implements Disposable {
   }
 
   private wakeForAccountChange(): void {
+    this.generation++;
+    this.quotaByProvider = {};
+    this.lastSuccessfulClaudeState = null;
+    this.lastEmittedClaudeState = null;
+    this.resetTransientFailureState();
     if (!this.polling) return;
     if (this.timer) {
       clearTimeout(this.timer);
@@ -515,7 +544,7 @@ export class MultiProviderQuotaService implements Disposable {
   private handleTransientFailure(state: ProviderQuotaState<'claude'>): void {
     this.authUnavailableActive = false;
     this.transientFailureStreak += 1;
-    const retryDelay = this.getTransientFailureDelay();
+    const retryDelay = Math.max(state.retryAfterMs ?? 0, this.getTransientFailureDelay());
     const hasVisibleCachedSuccess =
       this.lastSuccessfulClaudeState !== null && this.lastEmittedClaudeState?.available === true;
 
@@ -564,7 +593,10 @@ export class MultiProviderQuotaService implements Disposable {
 
     let delay = this.pollingMode === 'active' ? this.activeIntervalMs : this.idleIntervalMs;
     if (this.transientFailureStreak > 0) {
-      delay = this.getTransientFailureDelay();
+      delay = Math.max(
+        this.lastEmittedClaudeState?.retryAfterMs ?? 0,
+        this.getTransientFailureDelay(),
+      );
     } else if (this.authUnavailableActive || this.lastEmittedClaudeState?.available !== true) {
       delay = this.idleIntervalMs;
     } else if (this.cachedFallbackActive) {
@@ -588,6 +620,9 @@ export class MultiProviderQuotaService implements Disposable {
 
     return {
       ...state,
+      ...(resolved.source === 'live' && resolved.registryAccountId
+        ? { accountId: resolved.registryAccountId }
+        : {}),
       accountLabel: resolved.label ?? accountEmail,
       accountDetail: accountEmail,
     };

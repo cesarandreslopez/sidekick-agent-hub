@@ -735,7 +735,7 @@ describe('quotaAction', () => {
     const { quotaAction } = await import('./quota');
     await quotaAction({}, makeCmd());
 
-    expect(stdoutData).toContain('Account: cal@contextful.com\n');
+    expect(stdoutData).not.toContain('Account: cal@contextful.com\n');
     expect(stdoutData).not.toContain('cal@contextful.com (cal@contextful.com)');
     expect(stdoutData).toContain('now');
     expect(stdoutData).toContain('projected');

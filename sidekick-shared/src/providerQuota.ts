@@ -10,6 +10,7 @@ export interface ProviderQuotaState<
   TProvider extends RuntimeQuotaProvider = RuntimeQuotaProvider,
 > extends QuotaState {
   runtimeProvider: TProvider;
+  accountId?: string;
   accountLabel?: string;
   accountDetail?: string;
   peakHours?: PeakHoursState | null;

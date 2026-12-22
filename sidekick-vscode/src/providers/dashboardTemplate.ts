@@ -214,6 +214,13 @@ export function renderDashboardHtml(options: DashboardTemplateOptions): string {
         </div>
       </div>
 
+      <section id="aq-panel" hidden aria-label="Account quota">
+       <div class="aq-toolbar"><strong>Account quota</strong>
+       <button type="button" id="aq-toggle">Show used</button><button type="button" id="aq-refresh" title="Check saved logins and configured quota sources">Refresh</button></div>
+       <input id="aq-model" aria-label="Model for availability" placeholder="Filter availability by model, e.g. Opus" maxlength="120">
+       <div id="aq-body"></div>
+       <span class="aq-note">Vertical marks show even pace. Hover a reset for local time.</span>
+      </section>
       <div class="billing-block-section" id="billing-block-section" title="Five-hour billing block computed from session logs (local estimate)">
         <div class="billing-block-content">
           <div class="billing-block-header">

@@ -119,6 +119,7 @@ interface CodexResetCreditsApiPayload {
 }
 
 interface CodexResetCreditsApiCredit {
+  id?: string;
   title?: string | null;
   status?: string | null;
   reset_type?: string | null;
@@ -281,6 +282,7 @@ function normalizeResetCreditsPayload(
         if (!status || !expiresAt) return [];
         return [
           {
+            ...(credit.id ? { id: credit.id } : {}),
             title: firstString(credit.title),
             status,
             resetType: firstString(credit.reset_type),
@@ -331,7 +333,7 @@ function normalizeApiWindow(
   };
 }
 
-function rateLimitsFromUsagePayload(payload: CodexUsageApiPayload): CodexRateLimits {
+export function rateLimitsFromUsagePayload(payload: CodexUsageApiPayload): CodexRateLimits {
   if (payload.primary || payload.secondary) {
     return {
       limit_id: payload.limit_id ?? 'codex',
@@ -359,7 +361,7 @@ function rateLimitsFromUsagePayload(payload: CodexUsageApiPayload): CodexRateLim
 export function quotaFromCodexRateLimits(
   rateLimits: CodexRateLimits | null | undefined,
   source: 'api' | 'session' | 'cache' = 'session',
-  capturedAt = new Date().toISOString(),
+  capturedAt = rateLimits?.observedAt ?? new Date().toISOString(),
 ): QuotaState | null {
   const primary = rateLimits?.primary;
   const secondary = rateLimits?.secondary;
@@ -459,7 +461,6 @@ export function resolveCodexQuotaFromLocalSources(
   const account =
     options.activeAccount !== undefined ? options.activeAccount : getActiveCodexAccount();
   const readSnapshot = options.readSnapshot ?? readQuotaSnapshot;
-  const writeSnapshot = options.writeSnapshot ?? writeQuotaSnapshot;
   const maxTailBytes = options.maxTailBytes ?? DEFAULT_TAIL_BYTES;
   const maxSessionFiles = options.maxSessionFiles ?? DEFAULT_MAX_SESSION_FILES;
   let ownProvider = false;
@@ -493,8 +494,8 @@ export function resolveCodexQuotaFromLocalSources(
       null,
     );
     if (latestHit) {
-      if (account) writeSnapshot('codex', account.id, latestHit.quota);
-      return enrichCodexQuota(latestHit.quota, account);
+      // Rollouts carry no login identity. Never attach the current account.
+      return enrichCodexQuota(latestHit.quota, null);
     }
 
     const cached = account ? readSnapshot('codex', account.id) : null;
@@ -595,6 +596,7 @@ export async function fetchCodexQuotaFromApi(
       signal: controller.signal,
       headers: {
         Authorization: `Bearer ${accessToken}`,
+        ...(auth?.accountId ? { 'ChatGPT-Account-ID': auth.accountId } : {}),
         Accept: 'application/json',
       },
     });
@@ -642,6 +644,30 @@ export async function fetchCodexQuotaFromApi(
         sevenDayLabel: 'Secondary',
       };
     }
+    const scoped = payload.additional_rate_limits?.flatMap((feature) => {
+      const name = feature.limit_name || feature.metered_feature;
+      if (!name || !feature.rate_limit) return [];
+      return [feature.rate_limit.primary_window, feature.rate_limit.secondary_window].flatMap(
+        (raw) => {
+          if (!raw || typeof raw.used_percent !== 'number') return [];
+          const window = normalizeApiWindow(raw);
+          if (!window) return [];
+          const windowMs = reportedWindowMs(window.window_minutes);
+          return [
+            {
+              kind: 'codex_scoped',
+              group: 'model',
+              scopeModel: name,
+              label: name + ' ' + quotaWindowLabel(windowMs, 'limit'),
+              windowMs,
+              utilization: window.used_percent,
+              resetsAt: timestampToIso(window.resets_at),
+            },
+          ];
+        },
+      );
+    });
+    if (scoped?.length) quota.limits = scoped;
     const resetCredits = await fetchCodexResetCreditsFromApi({
       ...options,
       accessToken,

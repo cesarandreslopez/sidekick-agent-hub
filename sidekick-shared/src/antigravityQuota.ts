@@ -320,7 +320,7 @@ export function parseAntigravityCliUsageJson(
 
   // Prefer active 5-hour bucket (Gemini first if tied), then any active bucket, then first short bucket.
   const primary =
-    resolved.find((e) => e.active && e.isShort && e.family === 'Gemini') ??
+    resolved.find((e) => e.isShort && e.family === 'Gemini') ??
     resolved.find((e) => e.active && e.isShort) ??
     resolved.find((e) => e.active && e.family === 'Gemini') ??
     resolved.find((e) => e.active) ??
@@ -333,7 +333,7 @@ export function parseAntigravityCliUsageJson(
     primary.family !== undefined && e.family === primary.family;
 
   const secondary =
-    remaining.find((e) => e.active && sameFamily(e) && e.isLong) ??
+    remaining.find((e) => sameFamily(e) && e.isLong) ??
     remaining.find((e) => e.active && e.isLong) ??
     remaining.find((e) => sameFamily(e) && e.isLong) ??
     remaining.find((e) => e.isLong) ??
@@ -489,15 +489,23 @@ export async function fetchAntigravityQuotaFromCli(
   const execImpl = options.execImpl ?? defaultExecImpl;
 
   try {
-    const { stdout, stderr } = await execImpl(
-      binary,
-      ['-p', '/usage', '--output-format', 'json', '--print-timeout', `${timeoutSec}s`],
-      {
-        timeoutMs,
-        env: { ...env, AGY_CLI_DISABLE_AUTO_UPDATE: 'true' },
+    const execOptions = { timeoutMs, env: { ...env, AGY_CLI_DISABLE_AUTO_UPDATE: 'true' } };
+    const { stdout, stderr } = await execImpl(binary, ['usage', '--json'], execOptions).catch(
+      (error) => {
+        const detail = [error?.message, error?.stderr, error?.stdout].join(' ');
+        if (
+          !/unknown (?:command|flag)|unrecognized (?:command|option)|flag provided but not defined/i.test(
+            detail,
+          )
+        )
+          throw error;
+        return execImpl(
+          binary,
+          ['-p', '/usage', '--output-format', 'json', '--print-timeout', timeoutSec + 's'],
+          execOptions,
+        );
       },
     );
-
     const parsed = parseAntigravityCliUsageJson(stdout, { now, capturedAt });
     if (parsed) return parsed;
 
@@ -534,7 +542,7 @@ export async function fetchAntigravityQuotaFromCli(
       /timed?\s*out|network|econn|enotfound|unreachable/i.test(combined)
     ) {
       return makeUnavailableAntigravityQuota(
-        'Timed out or could not reach Antigravity via `agy -p /usage`.',
+        'Timed out or could not reach Antigravity via `agy usage`.',
         'network',
         capturedAt,
       );
@@ -547,7 +555,7 @@ export async function fetchAntigravityQuotaFromCli(
       );
     }
     return makeUnavailableAntigravityQuota(
-      `Antigravity CLI \`/usage\` failed: ${record.message || 'unknown error'}`,
+      'Antigravity CLI usage failed. Check your agy version and sign-in.',
       'unknown',
       capturedAt,
     );

@@ -1261,22 +1261,26 @@ export class DashboardState {
     const rl = event.rateLimits;
     if (!rl?.primary && !rl?.secondary) return;
     this._quota =
-      quotaFromCodexRateLimits({
-        primary: rl.primary
-          ? {
-              used_percent: rl.primary.usedPercent,
-              window_minutes: rl.primary.windowMinutes,
-              resets_at: rl.primary.resetsAt,
-            }
-          : undefined,
-        secondary: rl.secondary
-          ? {
-              used_percent: rl.secondary.usedPercent,
-              window_minutes: rl.secondary.windowMinutes,
-              resets_at: rl.secondary.resetsAt,
-            }
-          : undefined,
-      }) ?? this._quota;
+      quotaFromCodexRateLimits(
+        {
+          primary: rl.primary
+            ? {
+                used_percent: rl.primary.usedPercent,
+                window_minutes: rl.primary.windowMinutes,
+                resets_at: rl.primary.resetsAt,
+              }
+            : undefined,
+          secondary: rl.secondary
+            ? {
+                used_percent: rl.secondary.usedPercent,
+                window_minutes: rl.secondary.windowMinutes,
+                resets_at: rl.secondary.resetsAt,
+              }
+            : undefined,
+        },
+        'session',
+        event.timestamp,
+      ) ?? this._quota;
   }
 }
 

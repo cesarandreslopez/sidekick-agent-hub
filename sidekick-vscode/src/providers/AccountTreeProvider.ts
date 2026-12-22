@@ -86,6 +86,7 @@ export class AccountTreeProvider
     const item = new vscode.TreeItem(name, vscode.TreeItemCollapsibleState.None);
     const descriptionParts = [
       view.isActive ? '(current)' : undefined,
+      view.quotaSummary,
       view.email && view.email !== name ? view.email : undefined,
       view.planType,
       describeHealth(view.health),

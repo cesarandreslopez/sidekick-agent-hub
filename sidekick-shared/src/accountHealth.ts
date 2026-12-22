@@ -3,6 +3,8 @@
  * (`health.json`) next to each profile, written whenever sidekick stores a
  * credential, so reading health never spawns `security` or the provider CLI.
  */
+import { accountQuotaSummary } from './quotaComparison';
+import { readAccountQuotas } from './accountQuota';
 import * as fs from 'fs';
 import * as path from 'path';
 import {
@@ -95,6 +97,7 @@ export interface AccountHealth {
 }
 
 export interface AccountView {
+  quotaSummary?: string;
   id: string;
   providerId: AccountProviderId;
   label?: string;
@@ -530,10 +533,13 @@ export function listAccountsWithHealth(
   const resolved: AccountHealthOptions = { probe: 'auto', ...options };
   const providers: AccountProviderId[] = provider ? [provider] : ['claude-code', 'codex', 'gemini'];
   const views: AccountView[] = [];
+  const quotas = readAccountQuotas({ provider });
   for (const providerId of providers) {
     const active = getActiveSavedAccount(providerId);
     for (const profile of listSavedAccountProfiles(providerId)) {
+      const row = quotas.find((q) => q.provider === providerId && q.id === profile.id);
       views.push({
+        ...(row?.checkedAt ? { quotaSummary: accountQuotaSummary(row) } : {}),
         id: profile.id,
         providerId,
         label: profile.label,

@@ -2098,3 +2098,9 @@ export type {
   LayoutActivityMapTextOptions,
   RenderActivityMapSvgOptions,
 } from './activity';
+
+export { getAccountQuotaReport, readAccountQuotas, profilesForQuota } from './accountQuota';
+export type { AccountQuotaReport, AccountQuotaOptions } from './accountQuota';
+export { accountQuotaSummary } from './quotaComparison';
+export type { AccountQuotaRow, ComparisonWindow } from './quotaComparison';
+export { useQuotaReset } from './quotaReset';

@@ -224,6 +224,20 @@ export async function quotaAction(_opts: Record<string, unknown>, cmd: Command):
   const localOpts = cmd.opts();
   const jsonOutput: boolean = !!globalOpts.json;
 
+  if (
+    localOpts.accounts ||
+    localOpts.account ||
+    localOpts.redeem ||
+    localOpts.model ||
+    localOpts.used
+  ) {
+    if (localOpts.all) throw Error('Use --accounts separately from --all.');
+    const { accountQuotaAction } = await import('./accountQuota');
+    return accountQuotaAction(
+      { ...localOpts, provider: localOpts.provider ?? globalOpts.provider },
+      jsonOutput,
+    );
+  }
   if (localOpts.all) {
     await allQuotaAction(globalOpts, localOpts, jsonOutput);
     return;
@@ -530,7 +544,10 @@ function printCodexQuota(quota: ResolvedQuota<'codex'>, resolved: ResolvedActive
   const sevenLabel = quota.sevenDayLabel ?? '7-Day';
   // Live-first identity (resolved once by the caller): reflects the currently
   // logged-in Codex account even after a native `codex login`, not the stale pointer.
-  const account = formatAccountIdentity(resolved.label ?? resolved.email, resolved.email);
+  const account =
+    quota.source === 'session'
+      ? undefined
+      : formatAccountIdentity(resolved.label ?? resolved.email, resolved.email);
 
   if (account) {
     process.stdout.write(chalk.dim(`Account: ${account}\n`));
@@ -703,7 +720,10 @@ function printGeminiQuotaError(quota: ResolvedQuota<'gemini'>): void {
 }
 
 function printGeminiQuota(quota: ResolvedQuota<'gemini'>, resolved: ResolvedActiveAccount): void {
-  const account = formatAccountIdentity(resolved.label ?? resolved.email, resolved.email);
+  const account =
+    quota.source === 'session'
+      ? undefined
+      : formatAccountIdentity(resolved.label ?? resolved.email, resolved.email);
   if (account) {
     process.stdout.write(chalk.dim(`Account: ${account}\n`));
   }

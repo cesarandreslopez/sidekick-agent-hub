@@ -6,6 +6,7 @@
  * provider's swap lock (the same lock a switch holds), expire on their own,
  * and are ignored once their process is gone.
  */
+import { getGeminiProfileDir } from './geminiPaths';
 import * as fs from 'fs';
 import * as path from 'path';
 import type { AccountProviderId } from './accountRegistry';
@@ -19,7 +20,12 @@ interface LeaseFile {
 }
 
 function leasePath(provider: AccountProviderId, accountId: string): string {
-  const dir = provider === 'codex' ? getCodexProfileDir(accountId) : getClaudeProfileDir(accountId);
+  const dir =
+    provider === 'gemini'
+      ? getGeminiProfileDir(accountId)
+      : provider === 'codex'
+        ? getCodexProfileDir(accountId)
+        : getClaudeProfileDir(accountId);
   return path.join(dir, 'keepalive.lease');
 }
 

@@ -27,7 +27,8 @@ export function AccountsOverlay({
     widths.name +
     (widths.email ? widths.email + 2 : 0) +
     (widths.plan ? widths.plan + 2 : 0) +
-    24;
+    24 +
+    Math.max(0, ...views.map((v) => v.quotaSummary?.length ?? 0));
   // Wide enough for the empty-state and footer rows below, so nothing wraps.
   const width = Math.min(Math.max(48, contentWidth), columns - 2);
   const height = views.length + 7;
@@ -71,6 +72,7 @@ export function AccountsOverlay({
               {selected ? '\u25B8 ' : '  '}
               <Text color="green">{view.isActive ? '* ' : '  '}</Text>
               {p.name.padEnd(widths.name)}
+              {view.quotaSummary && <Text color="cyan"> {view.quotaSummary}</Text>}
               {widths.email ? <Text dimColor> {p.email.padEnd(widths.email)}</Text> : ''}
               {'  '}
               <Text color={p.badge.color}>

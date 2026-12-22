@@ -444,7 +444,6 @@ describe('resolveQuota', () => {
           now: NOW,
           preferFresh: false,
           ...store,
-          accountId: 'explicit-account',
           resolveCodexAccount: () => codexProfile,
         });
 
@@ -457,9 +456,8 @@ describe('resolveQuota', () => {
           failure: { title },
         });
         expect(JSON.stringify(result.failure)).not.toMatch(/Claude|Anthropic/);
-        expect(store.writes).toEqual([
-          { providerId: 'codex', accountId: 'explicit-account', quota: local },
-        ]);
+        expect(store.writes).toEqual([]);
+        expect(result.accountLabel).toBeUndefined();
         expect(mockCodexApi).toHaveBeenCalledOnce();
       },
     );
@@ -513,7 +511,7 @@ describe('resolveQuota', () => {
         );
         expect(result.capturedAt).toBe(winner === 'cache' ? cachedTime : localTime);
         expect(result.failure?.title).toBe('Quota API unreachable');
-        expect(writeSnapshot).toHaveBeenCalledTimes(winner === 'cache' ? 0 : 1);
+        expect(writeSnapshot).not.toHaveBeenCalled();
       },
     );
 

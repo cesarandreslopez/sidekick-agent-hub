@@ -7,7 +7,7 @@ import {
 import { switchAccountAsync as defaultSwitchAccount } from './accountManager';
 import { getActiveCodexAccount, listCodexAccounts } from './codexProfiles';
 import { getActiveGeminiAccount, listGeminiAccounts } from './geminiProfiles';
-import { readQuotaSnapshot } from './quotaSnapshots';
+import { verifiedQuota } from './accountQuota';
 import type { AccountProviderId, SavedAccountProfile } from './accountRegistry';
 import type { ProviderQuotaMap, ProviderQuotaState } from './providerQuota';
 import type { Disposable } from './quotaPoller';
@@ -69,7 +69,7 @@ export interface AutoSwitchControllerOptions {
 }
 
 const MATERIAL_REMAINING_IMPROVEMENT_PCT = 5;
-const MAX_STALE_SNAPSHOT_AGE_MS = 5 * 60 * 60 * 1000;
+const MAX_STALE_SNAPSHOT_AGE_MS = 5 * 60 * 1000;
 
 function mergedConfig(config?: AutoSwitchConfig): AutoSwitchConfig {
   return {
@@ -90,7 +90,10 @@ function quotaRemaining(quota: QuotaState | null): number {
 
 function isUsableCandidateQuota(quota: QuotaState | null, nowMs: number): boolean {
   if (!quota?.available) return false;
-  if (quota.stale !== true) return true;
+  if (quota.source === 'session' || quota.failureKind || quota.freshness === 'stale') return false;
+  if (!quota.capturedAt) return !quota.stale && !quota.source;
+  if ([quota.fiveHour, quota.sevenDay].some((w) => !w.absent && Date.parse(w.resetsAt) <= nowMs))
+    return false;
 
   const capturedAt = Date.parse(quota.capturedAt ?? '');
   if (!Number.isFinite(capturedAt) || capturedAt > nowMs) return false;
@@ -106,7 +109,7 @@ export function decideAutoSwitch(
 ): AutoSwitchDecision | null {
   const cfg = mergedConfig(config);
   if (!cfg.enabled) return null;
-  if (!active.quota?.available) return null;
+  if (!active.quota?.available || !isUsableCandidateQuota(active.quota, nowMs)) return null;
 
   const activeUtilization = quotaUtilization(active.quota);
   if (activeUtilization < cfg.thresholdPct) return null;
@@ -177,7 +180,7 @@ export class AutoSwitchController implements Disposable {
     this.getActiveCodexAccount = options.getActiveCodexAccount ?? getActiveCodexAccount;
     this.getGeminiAccounts = options.getGeminiAccounts ?? listGeminiAccounts;
     this.getActiveGeminiAccount = options.getActiveGeminiAccount ?? getActiveGeminiAccount;
-    this.readSnapshot = options.readSnapshot ?? readQuotaSnapshot;
+    this.readSnapshot = options.readSnapshot ?? verifiedQuota;
     this.switchAccount = options.switchAccount ?? defaultSwitchAccount;
     this.onTransition = options.onTransition;
     this.log = options.log;
@@ -244,6 +247,14 @@ export class AutoSwitchController implements Disposable {
     if (!activeAccount) return;
 
     const activeAccountId = accountIdFor(providerId, activeAccount);
+    if (activeQuota.accountId && activeQuota.accountId !== activeAccountId) return;
+    // A rollout isn't bound to a login. It can only wake a decision backed
+    // by a recent, independently confirmed reading for the active account.
+    if (activeQuota.source && !activeQuota.accountId) {
+      const confirmed = this.readSnapshot(providerId, activeAccountId);
+      if (!confirmed) return;
+      activeQuota = { ...confirmed, runtimeProvider, accountId: activeAccountId };
+    }
     if (quotaUtilization(activeQuota) < this.config.thresholdPct) {
       this.switchedDuringCrossing.delete(providerId);
     }

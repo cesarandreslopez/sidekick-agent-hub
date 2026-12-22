@@ -239,6 +239,7 @@ export type DashboardMessage =
       isUsingCustomPath?: boolean;
       customPathDisplay?: string | null;
     }
+  | { type: 'accountQuota'; report?: import('sidekick-shared').AccountQuotaReport }
   | { type: 'updateQuota'; quota: QuotaState; quotaFailure?: QuotaFailureDisplay }
   | {
       type: 'updateQuotaMap';
@@ -354,6 +355,7 @@ export interface PlanDisplay {
  * These messages are sent by the webview to request data or signal state.
  */
 export type DashboardWebviewMessage =
+  | { type: 'readAccountQuota'; refresh: boolean; model: string }
   /**
    * An uncaught error inside the webview. Routed to the extension log rather
    * than rendered into the session list, where it read as product copy.

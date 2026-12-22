@@ -41,6 +41,7 @@ export interface QuotaPollerOptions {
    * Called before each fetch.
    */
   getAccessToken: () => Promise<string | QuotaPollerCredentials | null | undefined>;
+  getIdentity?: () => string | undefined;
   /** Optional cheap account-presence check performed before credential access. */
   hasAccount?: () => boolean | Promise<boolean>;
   /** Override the process-wide login/logout signal (primarily for embedded hosts/tests). */
@@ -68,6 +69,9 @@ export interface QuotaPollerOptions {
  * ```
  */
 export class QuotaPoller {
+  private generation = 0;
+  private identity?: string;
+  private readonly getIdentity?: () => string | undefined;
   private readonly activeIntervalMs: number;
   private readonly idleIntervalMs: number;
   private readonly maxBackoffMs: number;
@@ -89,6 +93,7 @@ export class QuotaPoller {
   private accountSubscription: Disposable | null = null;
 
   constructor(options: QuotaPollerOptions) {
+    this.getIdentity = options.getIdentity;
     this.activeIntervalMs = options.activeIntervalMs ?? 60_000;
     this.idleIntervalMs = options.idleIntervalMs ?? 300_000;
     this.maxBackoffMs = options.maxBackoffMs ?? 120_000;
@@ -103,7 +108,12 @@ export class QuotaPoller {
   start(): void {
     this.stopped = false;
     this.isActive = true;
-    this.accountSubscription ??= this.subscribeAccountsChanged(() => this.wake());
+    this.accountSubscription ??= this.subscribeAccountsChanged(() => {
+      this.generation++;
+      this.latest = null;
+      this.consecutiveFailures = 0;
+      this.wake();
+    });
     this.wake();
   }
 
@@ -112,6 +122,8 @@ export class QuotaPoller {
    */
   stop(): void {
     this.stopped = true;
+    this.generation++;
+    this.latest = null;
     this.dormant = false;
     if (this.timer) {
       clearTimeout(this.timer);
@@ -167,14 +179,23 @@ export class QuotaPoller {
     this.polling = true;
     this.pendingWake = false;
     this.dormant = false;
+    const generation = this.generation;
     let nextDelayOverride: number | undefined;
-
+    let identity: string | undefined;
+    const current = () => generation === this.generation && identity === this.getIdentity?.();
     try {
+      identity = this.getIdentity?.();
+      if (identity !== this.identity) {
+        this.latest = null;
+        this.identity = identity;
+        this.consecutiveFailures = 0;
+      }
       if (this.hasAccount && !(await this.hasAccount())) {
         this.dormant = true;
         return;
       }
       const credentials = await this.getAccessToken();
+      if (!current()) return;
       const token = typeof credentials === 'string' ? credentials : credentials?.accessToken;
       if (!token) {
         if (this.hasAccount) {
@@ -196,7 +217,9 @@ export class QuotaPoller {
         organizationUuid: record?.organizationUuid ?? null,
       });
 
+      if (!current()) return;
       if (state.available) {
+        state.capturedAt ??= new Date().toISOString();
         this.latest = state;
         this.consecutiveFailures = 0;
         this.notify(state);
@@ -211,10 +234,18 @@ export class QuotaPoller {
       } else {
         // Transient error: increment backoff, use cached state
         this.consecutiveFailures++;
-        if (this.latest) {
+        if (state.retryAfterMs)
+          nextDelayOverride = Math.max(
+            state.retryAfterMs,
+            this.isActive ? this.activeIntervalMs : this.idleIntervalMs,
+          );
+        if (this.latest?.available) {
           // Serve cached value with the error info attached
           const cached: QuotaState = {
             ...this.latest,
+            source: 'cache',
+            stale: true,
+            retryAfterMs: state.retryAfterMs,
             error: state.error,
             failureKind: state.failureKind,
           };
@@ -224,6 +255,12 @@ export class QuotaPoller {
         }
       }
     } catch (error) {
+      try {
+        if (!current()) return;
+      } catch {
+        this.latest = null;
+        return;
+      }
       this.consecutiveFailures++;
       const state: QuotaState = {
         fiveHour: { utilization: 0, resetsAt: '' },

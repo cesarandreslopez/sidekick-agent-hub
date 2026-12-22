@@ -225,6 +225,22 @@ describe('quotaHistory', { timeout: 30_000 }, () => {
     expect(buckets[2]).toMatchObject({ samples: 1, maxUtilizationFiveHour: 50 });
   });
 
+  it('debounces per account across restarts without dropping the latest snapshot', async () => {
+    await appendQuotaHistorySample(makeSample());
+    await appendQuotaHistorySample(
+      makeSample({ providerId: 'other', timestamp: '2026-05-19T12:00:29Z' }),
+    );
+    _resetQuotaHistoryInMemoryStateForTests();
+    await appendQuotaHistorySample(
+      makeSample({
+        timestamp: '2026-05-19T12:00:34Z',
+        fiveHour: { utilization: 73, resetsAt: '2026-05-19T17:00:00.000Z' },
+      }),
+    );
+    expect(fs.readFileSync(historyFilePath('claude'), 'utf8').trim().split('\n')).toHaveLength(2);
+    expect(readQuotaSnapshot('claude-code', 'other')?.fiveHour.utilization).toBe(40);
+    expect(readQuotaSnapshot('claude-code', 'claude-1')?.fiveHour.utilization).toBe(73);
+  });
   it('debounces consecutive appends within minIntervalMs', async () => {
     const ts = '2026-05-19T12:00:00.000Z';
     await appendQuotaHistorySample(makeSample({ timestamp: ts }), { minIntervalMs: 60_000 });

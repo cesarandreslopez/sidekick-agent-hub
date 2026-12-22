@@ -9,7 +9,13 @@
  * Delegates to the shared QuotaPoller for polling, caching, and backoff.
  */
 
-import { readClaudeMaxCredentials, resolveQuota, QuotaPoller } from 'sidekick-shared';
+import {
+  resolveActiveClaudeAccount,
+  readLiveClaudeOrganizationUuid,
+  readClaudeMaxCredentials,
+  resolveQuota,
+  QuotaPoller,
+} from 'sidekick-shared';
 import type { QuotaState, QuotaWindow } from 'sidekick-shared';
 
 export type { QuotaWindow, QuotaState };
@@ -23,6 +29,11 @@ export class QuotaService {
 
   constructor() {
     this._poller = new QuotaPoller({
+      getIdentity: () =>
+        JSON.stringify([
+          resolveActiveClaudeAccount({ selfHeal: false }),
+          readLiveClaudeOrganizationUuid(),
+        ]),
       activeIntervalMs: POLL_INTERVAL_MS,
       idleIntervalMs: POLL_INTERVAL_MS,
       getAccessToken: async () => {

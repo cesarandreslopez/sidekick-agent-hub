@@ -151,6 +151,7 @@ export function formatAccountRow(
     widths.plan ? chalk.dim(pad(p.plan, widths.plan)) : '',
     chalk[p.badge.color](`${p.badge.glyph} ${p.badge.state.padEnd(8)}`),
     chalk.dim(p.badge.detail),
+    view.quotaSummary ?? '',
   ].filter((cell) => cell !== '');
   return `  ${marker}${cells.join('  ')}`;
 }
